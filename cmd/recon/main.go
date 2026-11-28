@@ -51,6 +51,10 @@ Commands:
                    usage: recon replay --run <uuid> (--exact | --rerun)
                           [--model <id>] [--prompt <v>] [--live] [--json]
                    exit: 0 identical, 1 divergence, 2 usage/config/load error
+  report daily     render the daily reconciliation report for one UTC date
+                   usage: recon report daily --date YYYY-MM-DD
+                          [--format html|pdf] [--out PATH]
+                   exit: 0 success, 2 usage/validation, 1 operational error
   synth generate   write a deterministic synthetic dataset to a directory
   synth load       load a generated dataset into the database
   testdb clean     drop orphan recon_test_% databases and ephemeral login roles
@@ -101,6 +105,8 @@ func runTo(ctx context.Context, args []string, out io.Writer) error {
 		return runMigrate(ctx, args[1:])
 	case "replay":
 		return runReplay(ctx, args[1:])
+	case "report":
+		return runReport(ctx, args[1:])
 	case "testdb":
 		return runTestDB(ctx, args[1:])
 	case "synth":

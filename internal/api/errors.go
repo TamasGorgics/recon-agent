@@ -10,6 +10,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/cases"
 	"github.com/TamasGorgics/recon-agent/internal/ingest"
 	"github.com/TamasGorgics/recon-agent/internal/match"
+	"github.com/TamasGorgics/recon-agent/internal/reports"
 )
 
 // Stable error codes from spec section 8.1.
@@ -132,6 +133,8 @@ func mapServiceError(err error) (int, string, string) {
 		errors.Is(err, cases.ErrBreakInCase),
 		errors.Is(err, cases.ErrBreakNotOpen):
 		return http.StatusBadRequest, codeInvalidRequest, "the request is invalid"
+	case errors.Is(err, reports.ErrInvalidDate), errors.Is(err, reports.ErrFutureDate):
+		return http.StatusBadRequest, codeInvalidRequest, "the report date is invalid"
 	}
 
 	var pgErr *pgconn.PgError

@@ -56,6 +56,7 @@ const (
 	RouteReconcile         = "/v1/reconcile/run"
 	RouteCases             = "/v1/cases"
 	RouteCaseFile          = "/v1/cases/{id}"
+	RouteDailyReport       = "/v1/reports/daily"
 	RouteProposals         = "/v1/proposals"
 	RouteProposalDecision  = "/v1/proposals/{id}/decision"
 	RouteSlackInteractions = "/v1/slack/interactions"
@@ -73,6 +74,7 @@ func (a *API) routeTable() []Route {
 		{Method: http.MethodPost, Pattern: RouteReconcile, Auth: AuthAPIKey, Role: config.RoleAdmin, Handler: a.handleReconcile},
 		{Method: http.MethodGet, Pattern: RouteCases, Auth: AuthAPIKey, Role: config.RoleViewer, Handler: a.handleListCases},
 		{Method: http.MethodGet, Pattern: RouteCaseFile, Auth: AuthAPIKey, Role: config.RoleViewer, Handler: a.handleCaseFile},
+		{Method: http.MethodGet, Pattern: RouteDailyReport, Auth: AuthAPIKey, Role: config.RoleViewer, Handler: a.handleDailyReport},
 		{Method: http.MethodGet, Pattern: RouteProposals, Auth: AuthAPIKey, Role: config.RoleViewer, Handler: a.handleListProposals},
 		{Method: http.MethodPost, Pattern: RouteProposalDecision, Auth: AuthAPIKey, Role: config.RoleApprover, Handler: a.handleProposalDecision},
 		{Method: http.MethodPost, Pattern: RouteSlackInteractions, Auth: AuthSignature, Handler: a.handleSlackInteraction},

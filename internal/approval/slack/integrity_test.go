@@ -147,8 +147,8 @@ func TestHandleIntegrityFailedRejectsMismatchedPayload(t *testing.T) {
 
 func TestHandlerMapRegistersIntegrityFailed(t *testing.T) {
 	handlers := (&Handlers{}).Map()
-	if len(handlers) != 4 {
-		t.Fatalf("handler count = %d, want 4", len(handlers))
+	if len(handlers) != 5 {
+		t.Fatalf("handler count = %d, want 5", len(handlers))
 	}
 	if handlers[topicIntegrityFail] == nil {
 		t.Fatalf("handler map has no %q handler", topicIntegrityFail)

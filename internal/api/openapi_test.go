@@ -52,6 +52,7 @@ var openAPIStatusSets = map[string][]string{
 	"POST " + RouteReconcile:         {"200", "400", "401", "403", "404", "413", "415", "500"},
 	"GET " + RouteCases:              {"200", "400", "401", "403", "500"},
 	"GET " + RouteCaseFile:           {"200", "400", "401", "403", "404", "500"},
+	"GET " + RouteDailyReport:        {"200", "400", "401", "403", "500"},
 	"GET " + RouteProposals:          {"200", "400", "401", "403", "500"},
 	"POST " + RouteProposalDecision:  {"200", "400", "401", "403", "404", "409", "413", "415", "500"},
 	"POST " + RouteSlackInteractions: {"200", "400", "401", "409", "413", "500"},

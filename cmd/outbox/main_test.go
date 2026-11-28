@@ -24,6 +24,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/clock"
 	"github.com/TamasGorgics/recon-agent/internal/config"
 	"github.com/TamasGorgics/recon-agent/internal/outbox"
+	"github.com/TamasGorgics/recon-agent/internal/reports"
 )
 
 const (
@@ -272,6 +273,7 @@ func TestBuildWorkerWiresFourTopicsAndDefaults(t *testing.T) {
 		approval.TopicApprovalRequest,
 		approval.TopicApprovalUpdate,
 		"integrity.failed",
+		reports.TopicDailyReport,
 	}
 	gotTopics := runtime.topics()
 	if !slices.Equal(gotTopics, wantTopics) {

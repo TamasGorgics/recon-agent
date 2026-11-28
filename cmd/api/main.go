@@ -1,6 +1,7 @@
 // Command api runs the reconciliation HTTP API. It opens only the recon_app
-// role pool, serves the ten documented routes, and shuts down gracefully on
-// SIGINT/SIGTERM.
+// role pool, serves the eleven documented routes, and shuts down gracefully on
+// SIGINT/SIGTERM. The daily-report PDF path requires a local Chrome/Chromium;
+// HTML is independent of it.
 package main
 
 import (
@@ -32,6 +33,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/metrics"
 	"github.com/TamasGorgics/recon-agent/internal/policy"
 	"github.com/TamasGorgics/recon-agent/internal/policy/verify"
+	"github.com/TamasGorgics/recon-agent/internal/reports"
 	"github.com/TamasGorgics/recon-agent/internal/telemetry"
 )
 
@@ -222,6 +224,21 @@ func serveAPI(ctx context.Context, cfg config.Config, logger *slog.Logger, telem
 	}
 
 	store := api.NewPostgresStore(app.Pool)
+	// The report source opens its own read-only REPEATABLE READ transaction per
+	// request. The PDF renderer discovers Chrome lazily so an environment
+	// without a browser still serves HTML and every other route.
+	reportSource, err := reports.NewSQLSource(app.Pool)
+	if err != nil {
+		return fmt.Errorf("build report source: %w", err)
+	}
+	reportService, err := reports.NewService(reports.ServiceOptions{
+		Source: reportSource,
+		PDF:    &reports.ChromePDF{},
+		Clock:  clk,
+	})
+	if err != nil {
+		return fmt.Errorf("build report service: %w", err)
+	}
 	handler, err := api.New(api.Options{
 		Config:     cfg.API,
 		Keys:       cfg.API.Keys,
@@ -235,6 +252,7 @@ func serveAPI(ctx context.Context, cfg config.Config, logger *slog.Logger, telem
 		Proposals:  store,
 		Switches:   api.NewSwitchWriter(app.Pool, clk),
 		Decisions:  approvalService,
+		Reports:    reportService,
 		Metrics:    processMetrics,
 
 		SignatureAuth:     signatureVerifier.Middleware,

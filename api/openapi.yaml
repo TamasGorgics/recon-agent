@@ -13,6 +13,7 @@ tags:
   - name: ingest
   - name: reconcile
   - name: cases
+  - name: reports
   - name: proposals
   - name: approvals
   - name: admin
@@ -197,6 +198,57 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/reports/daily:
+    get:
+      tags: [reports]
+      operationId: getDailyReport
+      summary: Render the daily reconciliation report for one UTC business date
+      description: |
+        Aggregates one read-only REPEATABLE READ snapshot into the daily
+        report. HTML is the default; PDF is rendered from the same HTML with a
+        local Chrome/Chromium and returned as an attachment. A missing,
+        malformed, or future date is rejected before any database or render
+        work. Only aggregates and bounded internal labels are included; raw
+        memos, PANs, and free text are never rendered.
+      security:
+        - bearerAuth: []
+      x-required-role: viewer
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: UTC business date in strict YYYY-MM-DD form; future dates are rejected.
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+            example: "2026-11-27"
+        - name: format
+          in: query
+          required: false
+          description: Response format; defaults to html.
+          schema:
+            type: string
+            enum: [html, pdf]
+            default: html
+      responses:
+        "200":
+          description: The self-contained HTML report (default) or the PDF attachment.
+          content:
+            text/html:
+              schema:
+                type: string
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalError"
   /v1/proposals:

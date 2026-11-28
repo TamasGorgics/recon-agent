@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/TamasGorgics/recon-agent/internal/agent"
 	"github.com/TamasGorgics/recon-agent/internal/audit"
@@ -21,6 +24,8 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/integrity"
 	"github.com/TamasGorgics/recon-agent/internal/llm"
 	"github.com/TamasGorgics/recon-agent/internal/metrics"
+	"github.com/TamasGorgics/recon-agent/internal/outbox"
+	"github.com/TamasGorgics/recon-agent/internal/reports"
 	"github.com/TamasGorgics/recon-agent/internal/telemetry"
 	"github.com/TamasGorgics/recon-agent/internal/worker"
 )
@@ -33,8 +38,8 @@ concurrency, daily USD budget, and attempt cap, and releases leases on
 shutdown.
 
 In long-running mode it also runs the M5-06 daily integrity job at 02:00 UTC
-with catch-up and advisory-lock single-flight. --once is case-only and starts
-no integrity scheduler.
+and the M5-07 daily reconciliation report at 02:30 UTC, both with catch-up and
+idempotent enqueue. --once is case-only and starts no scheduler.
 
 Flags:
   --once   process at most one available case and exit
@@ -208,7 +213,7 @@ func runWorker(ctx context.Context, cfg config.Config, logger *slog.Logger, tele
 		return runWorkerMode(ctx, true, pollWorker, pollWorker, nil, logger)
 	}
 
-	scheduler, err := integrity.NewScheduler(integrity.SchedulerOptions{
+	integrityScheduler, err := integrity.NewScheduler(integrity.SchedulerOptions{
 		Runner: integrity.RunnerFunc(func(ctx context.Context) (integrity.Result, error) {
 			return integrity.Run(ctx, app.Pool, integrity.Options{
 				TriggeredBy:    integrity.TriggerSchedule,
@@ -228,6 +233,25 @@ func runWorker(ctx context.Context, cfg config.Config, logger *slog.Logger, tele
 		return fmt.Errorf("build integrity scheduler: %w", err)
 	}
 
+	reportSource, err := reports.NewSQLSource(app.Pool)
+	if err != nil {
+		return fmt.Errorf("build report source: %w", err)
+	}
+	reportScheduler, err := reports.NewScheduler(reports.SchedulerOptions{
+		Source:  reportSource,
+		Enqueue: reportEnqueuer{pool: app.Pool}.Enqueue,
+		Clock:   timeSource,
+		Sleeper: reports.TimerSleeper{},
+		Logger:  logger,
+	})
+	if err != nil {
+		return fmt.Errorf("build report scheduler: %w", err)
+	}
+
+	scheduler := &workerScheduler{
+		loops:  []schedulerLoop{integrityScheduler, reportScheduler},
+		logger: logger,
+	}
 	if err := runWorkerMode(ctx, false, pollWorker, pollWorker, scheduler, logger); err != nil {
 		return err
 	}
@@ -245,9 +269,62 @@ type onceProcessor interface {
 	ProcessOnce(ctx context.Context) error
 }
 
-// schedulerLoop is the integrity scheduler surface used by runJoined.
+// schedulerLoop is the daily scheduler surface used by runJoined. The worker
+// hosts a composite of the integrity and report schedulers.
 type schedulerLoop interface {
 	Run(ctx context.Context) error
+}
+
+// workerScheduler runs the daily integrity and report loops together. The
+// first non-shutdown error cancels the other loop and is returned; a parent
+// shutdown cancels both and returns nil.
+type workerScheduler struct {
+	loops  []schedulerLoop
+	logger *slog.Logger
+}
+
+// Run implements schedulerLoop.
+func (s *workerScheduler) Run(ctx context.Context) error {
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	errs := make(chan error, len(s.loops))
+	for _, loop := range s.loops {
+		go func(loop schedulerLoop) { errs <- loop.Run(runCtx) }(loop)
+	}
+
+	var firstErr error
+	for range s.loops {
+		err := normalizeLoopShutdown(ctx, <-errs)
+		if err != nil && firstErr == nil {
+			firstErr = err
+			if s.logger != nil {
+				s.logger.Error("worker: daily scheduler failed; stopping both loops", "error", err)
+			}
+		}
+		cancel()
+	}
+	return firstErr
+}
+
+// reportEnqueuer writes report.daily rows in a short write transaction using
+// the outbox unique idempotency key.
+type reportEnqueuer struct {
+	pool db.Beginner
+}
+
+// Enqueue implements the reports scheduler enqueue function.
+func (e reportEnqueuer) Enqueue(ctx context.Context, topic string, payload []byte, idemKey string) (bool, error) {
+	var inserted bool
+	err := db.WithTx(ctx, e.pool, pgx.TxOptions{}, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		inserted, err = outbox.Enqueue(ctx, tx, topic, json.RawMessage(payload), idemKey)
+		return err
+	})
+	if err != nil {
+		return false, err
+	}
+	return inserted, nil
 }
 
 // runWorkerMode is the single mode switch. --once processes at most one case
@@ -265,7 +342,7 @@ func runWorkerMode(
 		return runCaseOnce(ctx, onceJob, logger)
 	}
 	if scheduler == nil {
-		return errors.New("worker: integrity scheduler is required in long-running mode")
+		return errors.New("worker: daily scheduler is required in long-running mode")
 	}
 	return runJoined(ctx, poll, scheduler, logger)
 }

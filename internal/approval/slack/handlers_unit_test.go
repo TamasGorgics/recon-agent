@@ -9,6 +9,7 @@ import (
 
 	"github.com/TamasGorgics/recon-agent/internal/approval"
 	caselifecycle "github.com/TamasGorgics/recon-agent/internal/cases/lifecycle"
+	"github.com/TamasGorgics/recon-agent/internal/reports"
 )
 
 func testMessageData() MessageData {
@@ -245,14 +246,15 @@ func TestParseApprovalCancelPayload(t *testing.T) {
 func TestHandlerMapKeys(t *testing.T) {
 	t.Parallel()
 	handlers := (&Handlers{}).Map()
-	if len(handlers) != 4 {
-		t.Fatalf("handler count = %d, want 4", len(handlers))
+	if len(handlers) != 5 {
+		t.Fatalf("handler count = %d, want 5", len(handlers))
 	}
 	for _, topic := range []string{
 		approval.TopicApprovalRequest,
 		approval.TopicApprovalUpdate,
 		caselifecycle.TopicApprovalCancel,
 		topicIntegrityFail,
+		reports.TopicDailyReport,
 	} {
 		if _, ok := handlers[topic]; !ok {
 			t.Fatalf("topic %q is not registered", topic)

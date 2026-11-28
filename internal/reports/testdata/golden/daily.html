@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily reconciliation report 2026-11-27</title>
+<style>
+:root { color-scheme: light; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+       margin: 0; padding: 32px; color: #1f2933; background: #ffffff; line-height: 1.45; }
+main { max-width: 960px; margin: 0 auto; }
+h1 { font-size: 24px; margin: 0 0 4px 0; }
+h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em;
+     margin: 28px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #d9e2ec; }
+p.meta { color: #52606d; margin: 2px 0; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e4e7eb; }
+th { background: #f5f7fa; font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.total td { font-weight: 600; border-top: 2px solid #9fb3c8; }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px;
+           font-size: 13px; margin: 0; }
+dl.facts dt { color: #52606d; }
+dl.facts dd { margin: 0; }
+p.note { font-size: 12px; color: #52606d; margin: 6px 0 0 0; }
+p.empty { font-size: 13px; color: #52606d; font-style: italic; }
+ul.plain { margin: 4px 0 0 18px; padding: 0; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Daily reconciliation report</h1>
+<p class="meta">Business date 2026-11-27 · report version 1</p>
+<p class="meta">Integrity date 2026-11-27 · generated at 2026-11-28T03:00:00Z</p>
+
+<h2>Totals</h2>
+<table>
+<thead><tr><th>Metric</th><th class="num">Count</th></tr></thead>
+<tbody>
+<tr><td>Ledger candidates</td><td class="num">150</td></tr>
+<tr><td>External candidates</td><td class="num">130</td></tr>
+<tr><td>Matched</td><td class="num">110</td></tr>
+<tr><td>Unmatched external</td><td class="num">20</td></tr>
+<tr><td>Unmatched ledger</td><td class="num">40</td></tr>
+</tbody>
+</table>
+
+<h2>Match rate</h2>
+<dl class="facts">
+<dt>Matched</dt><dd>110</dd>
+<dt>External candidates</dt><dd>130</dd>
+<dt>Rate</dt><dd>84.62%</dd>
+</dl>
+
+
+<h2>By cause (break side)</h2>
+<table>
+<thead><tr><th>Side</th><th class="num">Detected on date</th><th class="num">Open now</th><th class="num">In case now</th></tr></thead>
+<tbody>
+<tr><td>ledger_only</td><td class="num">2</td><td class="num">3</td><td class="num">0</td></tr>
+<tr><td>external_only</td><td class="num">2</td><td class="num">1</td><td class="num">1</td></tr>
+<tr><td>amount_mismatch</td><td class="num">2</td><td class="num">1</td><td class="num">1</td></tr>
+<tr><td>duplicate</td><td class="num">1</td><td class="num">1</td><td class="num">0</td></tr>
+<tr class="total"><td>Total</td><td class="num">7</td><td class="num">6</td><td class="num">2</td></tr>
+</tbody>
+</table>
+
+<h2>Aging</h2>
+<table>
+<thead><tr><th>Bucket (days)</th><th class="num">Breaks</th><th class="num">Amount (minor)</th></tr></thead>
+<tbody>
+<tr><td>0-1</td><td class="num">2</td><td class="num">300</td></tr>
+<tr><td>2-3</td><td class="num">1</td><td class="num">300</td></tr>
+<tr><td>4-7</td><td class="num">2</td><td class="num">1100</td></tr>
+<tr><td>&gt;7</td><td class="num">1</td><td class="num">700</td></tr>
+<tr><td>unknown</td><td class="num">2</td><td class="num">1700</td></tr>
+<tr class="total"><td>Total</td><td class="num">8</td><td class="num">4100</td></tr>
+</tbody>
+</table>
+
+<h2>Agent actions</h2>
+<table>
+<thead><tr><th>Category</th><th class="num">Proposals</th></tr></thead>
+<tbody>
+<tr><td>Auto-applied</td><td class="num">1</td></tr>
+<tr><td>Human-approved</td><td class="num">3</td></tr>
+<tr><td>Rejected</td><td class="num">2</td></tr>
+<tr><td>Proposed</td><td class="num">2</td></tr>
+</tbody>
+</table>
+
+<h2>Pending approvals</h2>
+<dl class="facts">
+<dt>Pending now</dt><dd>4</dd>
+<dt>Oldest age</dt><dd>48h</dd>
+</dl>
+<table>
+<thead><tr><th>Age bucket</th><th class="num">Proposals</th></tr></thead>
+<tbody>
+<tr><td>0-24h</td><td class="num">1</td></tr>
+<tr><td>24-48h</td><td class="num">2</td></tr>
+<tr><td>&gt;48h</td><td class="num">1</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead><tr><th>Proposal</th><th>Case</th><th>Status</th><th class="num">Age (hours)</th></tr></thead>
+<tbody>
+<tr><td>pending-c</td><td>case-c</td><td>approved</td><td class="num">48</td></tr>
+<tr><td>pending-d</td><td>case-d</td><td>pending_approval</td><td class="num">47</td></tr>
+<tr><td>pending-a</td><td>case-a</td><td>pending_approval</td><td class="num">24</td></tr>
+<tr><td>pending-b</td><td>case-b</td><td>pending_approval</td><td class="num">1</td></tr>
+</tbody>
+</table>
+
+
+<h2>Notable exceptions</h2>
+
+<ul class="plain">
+<li>escalated case (case-escalated)</li>
+<li>apply_failed (proposal-apply-failed)</li>
+<li>break older than 7 days (break-07)</li>
+<li>pending approval older than 48h (pending-c)</li>
+</ul>
+
+
+
+<h2>Integrity</h2>
+
+<dl class="facts">
+<dt>Status</dt><dd>passed</dd>
+<dt>Run date</dt><dd>2026-11-27</dd>
+<dt>Checks</dt><dd>5 (0 failed)</dd>
+</dl>
+<table>
+<thead><tr><th>Check</th><th>Status</th><th class="num">Checked</th><th class="num">Skipped</th><th class="num">Problems</th></tr></thead>
+<tbody>
+<tr><td>ledger_balance</td><td>passed</td><td class="num">120</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>value_conservation</td><td>passed</td><td class="num">4</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>applied_proposal_trail</td><td>passed</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>audit_chain</td><td>passed</td><td class="num">300</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>tieout</td><td>passed</td><td class="num">12</td><td class="num">0</td><td class="num">0</td></tr>
+</tbody>
+</table>
+
+
+<h2>Tie-out</h2>
+
+<dl class="facts">
+<dt>Status</dt><dd>passed</dd>
+<dt>Checked</dt><dd>12</dd>
+<dt>Skipped</dt><dd>0</dd>
+<dt>Problems</dt><dd>0</dd>
+</dl>
+
+
+</main>
+</body>
+</html>

@@ -17,6 +17,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/ingest"
 	"github.com/TamasGorgics/recon-agent/internal/match"
 	"github.com/TamasGorgics/recon-agent/internal/metrics"
+	"github.com/TamasGorgics/recon-agent/internal/reports"
 )
 
 // IngestService is the ingest pipeline as seen by the HTTP handler. It is
@@ -66,6 +67,13 @@ type DecisionService interface {
 	DecideByAPIKey(ctx context.Context, proposalID string, decision approval.Decision, apiKeyID, source string) (approval.DecisionResult, error)
 }
 
+// DailyReportRenderer builds and renders the daily reconciliation report in
+// the requested format. It is satisfied by *reports.Service.
+type DailyReportRenderer interface {
+	RenderHTML(ctx context.Context, businessDate reports.Date) ([]byte, error)
+	RenderPDF(ctx context.Context, businessDate reports.Date) ([]byte, error)
+}
+
 // Options wires the API. Config and Keys come from the validated runtime
 // configuration; Keys holds digests only. All services are required.
 type Options struct {
@@ -82,6 +90,7 @@ type Options struct {
 	Proposals  ProposalReader
 	Switches   SwitchService
 	Decisions  DecisionService
+	Reports    DailyReportRenderer
 
 	// Metrics is the process registry shared with the instrumentation wired in
 	// later waves. Nil constructs a fresh isolated registry so handler tests
@@ -112,6 +121,7 @@ type API struct {
 	proposals ProposalReader
 	switches  SwitchService
 	decisions DecisionService
+	reports   DailyReportRenderer
 
 	signatureAuth     func(http.Handler) http.Handler
 	slackInteractions http.Handler
@@ -169,6 +179,9 @@ func New(opts Options) (*API, error) {
 	if opts.Decisions == nil {
 		return nil, errors.New("api: decision service is required")
 	}
+	if opts.Reports == nil {
+		return nil, errors.New("api: daily report renderer is required")
+	}
 
 	logger := opts.Logger
 	if logger == nil {
@@ -201,6 +214,7 @@ func New(opts Options) (*API, error) {
 		proposals: opts.Proposals,
 		switches:  opts.Switches,
 		decisions: opts.Decisions,
+		reports:   opts.Reports,
 
 		signatureAuth:     opts.SignatureAuth,
 		slackInteractions: opts.SlackInteractions,
