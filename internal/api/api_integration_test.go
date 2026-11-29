@@ -174,10 +174,14 @@ func newAPIFixture(t *testing.T) *apiFixture {
 		Cases:      &fakeCases{},
 		CaseReader: store,
 		CaseFile:   store,
-		Proposals:  store,
-		Switches:   switchWriter,
-		Decisions:  approvalService,
-		Reports:    reportService,
+		// The case-file route requires a PDF renderer at construction. The
+		// unit harness fake keeps this integration fixture browser-free; the
+		// HTML/PDF route itself is exercised by the case-file handler tests.
+		CaseFilePDF: &fakeCaseFilePDF{body: []byte("%PDF-1.7 integration fixture")},
+		Proposals:   store,
+		Switches:    switchWriter,
+		Decisions:   approvalService,
+		Reports:     reportService,
 
 		SignatureAuth:     verifier.Middleware,
 		SlackInteractions: interactions,

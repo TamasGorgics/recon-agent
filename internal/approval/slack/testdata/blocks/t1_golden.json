@@ -55,7 +55,7 @@
       "type": "section",
       "text": {
         "type": "mrkdwn",
-        "text": "\u003chttps://cases.example.test/v1/cases/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee|View case file\u003e"
+        "text": "\u003chttps://cases.example.test/v1/cases/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/file|View case file\u003e"
       }
     },
     {

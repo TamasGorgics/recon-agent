@@ -398,23 +398,53 @@ func TestBuildMessageCaseFileLink(t *testing.T) {
 	fixture := readBuildFixture(t, "t1_input.json")
 	data := fixture.messageData(t)
 	options := fixture.options(t)
+	caseID := data.CaseID
+
+	want := "<https://cases.example.test/v1/cases/" + caseID + "/file|View case file>"
+	assertLink := func(t *testing.T, message slack.OutgoingMessage, want string) {
+		t.Helper()
+		got := blockText(message, 7)
+		if got != want {
+			t.Fatalf("case link = %q, want %q", got, want)
+		}
+		if strings.Contains(got, "https://cases.example.test/v1/cases/"+caseID+"|") {
+			t.Fatalf("case link still points at the bare case document: %q", got)
+		}
+	}
 
 	message, err := slack.BuildMessage(data, options)
 	if err != nil {
 		t.Fatalf("BuildMessage: %v", err)
 	}
-	want := "<https://cases.example.test/v1/cases/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee|View case file>"
-	if got := blockText(message, 7); got != want {
-		t.Fatalf("case link = %q, want %q", got, want)
-	}
+	assertLink(t, message, want)
 
-	data.CaseFileURL = "https://ui.example.test/cases/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	// A trailing slash on the configured base is normalized, never doubled.
+	options.CaseFileBaseURL = "https://cases.example.test///"
+	message, err = slack.BuildMessage(data, options)
+	if err != nil {
+		t.Fatalf("BuildMessage with trailing slash: %v", err)
+	}
+	assertLink(t, message, want)
+
+	// A legal ampersand in the base path is escaped in the mrkdwn link so it
+	// cannot be read as the start of an entity or break the payload.
+	options.CaseFileBaseURL = "https://cases.example.test/ops&team/"
+	wantEscaped := "<https://cases.example.test/ops&amp;team/v1/cases/" + caseID + "/file|View case file>"
+	message, err = slack.BuildMessage(data, options)
+	if err != nil {
+		t.Fatalf("BuildMessage with ampersand in base: %v", err)
+	}
+	assertLink(t, message, wantEscaped)
+
+	// An explicit server-owned URL is still honored, but it must be the case
+	// file URL, not the bare case document.
+	data.CaseFileURL = "https://ui.example.test/cases/" + caseID + "/file"
 	options.CaseFileBaseURL = ""
 	message, err = slack.BuildMessage(data, options)
 	if err != nil {
 		t.Fatalf("BuildMessage with explicit URL: %v", err)
 	}
-	if got := blockText(message, 7); !strings.Contains(got, "https://ui.example.test/cases/") {
+	if got := blockText(message, 7); !strings.Contains(got, "https://ui.example.test/cases/"+caseID+"/file") {
 		t.Fatalf("case link did not use the explicit URL: %q", got)
 	}
 }
@@ -510,10 +540,50 @@ func TestBuildMessageRejectsInvalidInput(t *testing.T) {
 			want: slack.ErrInvalidMessage,
 		},
 		{
+			name: "non-http case file base URL",
+			mutate: func(d *slack.MessageData, o *slack.BuildOptions) {
+				d.CaseFileURL = ""
+				o.CaseFileBaseURL = "ftp://cases.example.test"
+			},
+			want: slack.ErrInvalidMessage,
+		},
+		{
+			name: "case file base URL with userinfo",
+			mutate: func(d *slack.MessageData, o *slack.BuildOptions) {
+				d.CaseFileURL = ""
+				o.CaseFileBaseURL = "https://user:pass@cases.example.test"
+			},
+			want: slack.ErrInvalidMessage,
+		},
+		{
+			name: "case file base URL with query",
+			mutate: func(d *slack.MessageData, o *slack.BuildOptions) {
+				d.CaseFileURL = ""
+				o.CaseFileBaseURL = "https://cases.example.test?x=1"
+			},
+			want: slack.ErrInvalidMessage,
+		},
+		{
+			name: "case file base URL with fragment",
+			mutate: func(d *slack.MessageData, o *slack.BuildOptions) {
+				d.CaseFileURL = ""
+				o.CaseFileBaseURL = "https://cases.example.test#frag"
+			},
+			want: slack.ErrInvalidMessage,
+		},
+		{
 			name: "over-limit case link",
 			mutate: func(d *slack.MessageData, o *slack.BuildOptions) {
 				d.CaseFileURL = "https://cases.example.test/" + strings.Repeat("a", 4000)
 				o.CaseFileBaseURL = ""
+			},
+			want: slack.ErrMessageTooLarge,
+		},
+		{
+			name: "over-limit case file base URL",
+			mutate: func(d *slack.MessageData, o *slack.BuildOptions) {
+				d.CaseFileURL = ""
+				o.CaseFileBaseURL = "https://cases.example.test/" + strings.Repeat("a", 4000)
 			},
 			want: slack.ErrMessageTooLarge,
 		},
@@ -531,6 +601,138 @@ func TestBuildMessageRejectsInvalidInput(t *testing.T) {
 	}
 }
 
+// testerFreeText is the exact probe string from the M5-08 test round: one line
+// carrying a memo marker and a full PAN. Every Slack free-text field must drop
+// it whole before the payload leaves the process.
+const testerFreeText = "customer memo: card 4111 1111 1111 1111 do not print"
+
+func TestBuildMessageRedactsFreeText(t *testing.T) {
+	fixture := readBuildFixture(t, "t1_input.json")
+	options := fixture.options(t)
+	mutators := []struct {
+		name   string
+		mutate func(*slack.MessageData)
+	}{
+		{"rationale", func(d *slack.MessageData) { d.Rationale = testerFreeText }},
+		{"evidence ref", func(d *slack.MessageData) { d.Evidence = []string{testerFreeText} }},
+		{"policy rule", func(d *slack.MessageData) { d.PolicyRule = testerFreeText }},
+		{"claimed pattern", func(d *slack.MessageData) {
+			d.PatternVerified = ""
+			d.PatternClaimed = testerFreeText
+		}},
+		{"verified pattern", func(d *slack.MessageData) { d.PatternVerified = testerFreeText }},
+		{"verifier reason", func(d *slack.MessageData) {
+			d.Verification = json.RawMessage(
+				`{"reason":"customer memo: card 4111 1111 1111 1111 do not print"}`)
+		}},
+		{"primary break side", func(d *slack.MessageData) { d.PrimaryBreakSide = testerFreeText }},
+	}
+	for _, mutator := range mutators {
+		t.Run(mutator.name, func(t *testing.T) {
+			data := fixture.messageData(t)
+			mutator.mutate(&data)
+			message, err := slack.BuildMessage(data, options)
+			if err != nil {
+				t.Fatalf("BuildMessage: %v", err)
+			}
+			assertRedactedFreeText(t, renderedMessageText(message), mutator.name)
+		})
+	}
+}
+
+func TestBuildMessageRedactsCompactPAN(t *testing.T) {
+	fixture := readBuildFixture(t, "t1_input.json")
+	data := fixture.messageData(t)
+	data.Rationale = "card 4111111111111111 on file"
+	message, err := slack.BuildMessage(data, fixture.options(t))
+	if err != nil {
+		t.Fatalf("BuildMessage: %v", err)
+	}
+	rendered := renderedMessageText(message)
+	for _, forbidden := range []string{"4111111111111111", "4111 1111 1111 1111", "4111"} {
+		if strings.Contains(rendered, forbidden) {
+			t.Fatalf("rationale leaked card digits %q:\n%s", forbidden, rendered)
+		}
+	}
+	if !strings.Contains(rendered, "[REDACTED-PAN]") {
+		t.Fatalf("rationale was not masked with the PAN marker:\n%s", rendered)
+	}
+}
+
+func TestBuildMessageKeepsIdentifiersUnredacted(t *testing.T) {
+	fixture := readBuildFixture(t, "t1_input.json")
+	data := fixture.messageData(t)
+	// The first three UUID segments are all digits: 16 consecutive digits when
+	// joined by the PAN scanner's hyphen separator. Applying the free-text
+	// redactor to an identifier or the link would mask this valid UUID.
+	data.CaseID = "11111111-1111-1111-a111-aaaaaaaaaaaa"
+	data.ProposalID = "22222222-2222-2222-b222-bbbbbbbbbbbb"
+
+	message, err := slack.BuildMessage(data, fixture.options(t))
+	if err != nil {
+		t.Fatalf("BuildMessage: %v", err)
+	}
+	rendered := renderedMessageText(message)
+	if !strings.Contains(rendered, "/v1/cases/"+data.CaseID+"/file") {
+		t.Fatalf("case identifier was altered in the case-file link:\n%s", rendered)
+	}
+	actions := message.Blocks[len(message.Blocks)-1]
+	if len(actions.Elements) == 0 || actions.Elements[0].Value != data.ProposalID+":3" {
+		t.Fatalf("proposal identifier was altered in the button value: %#v", actions.Elements)
+	}
+	if strings.Contains(rendered, "[REDACTED-PAN]") {
+		t.Fatalf("redactor ran on a bounded identifier:\n%s", rendered)
+	}
+}
+
+func TestBuildMessageEscapesScriptInRedactedFreeText(t *testing.T) {
+	fixture := readBuildFixture(t, "t1_input.json")
+	data := fixture.messageData(t)
+	data.Rationale = "<script>alert(1)</script>"
+	data.Evidence = []string{"<script>alert(2)</script>"}
+	data.PolicyRule = "<script>alert(3)</script>"
+	data.PatternVerified = ""
+	data.PatternClaimed = "<script>alert(4)</script>"
+	data.Verification = json.RawMessage(`{"reason":"<script>alert(5)</script>"}`)
+	data.PrimaryBreakSide = "<script>alert(6)</script>"
+
+	message, err := slack.BuildMessage(data, fixture.options(t))
+	if err != nil {
+		t.Fatalf("BuildMessage: %v", err)
+	}
+	rendered := renderedMessageText(message)
+	if strings.Contains(rendered, "<script>") {
+		t.Fatalf("rendered message contains an unescaped <script> tag:\n%s", rendered)
+	}
+	for _, want := range []string{
+		"&lt;script&gt;alert(1)&lt;/script&gt;",
+		"&lt;script&gt;alert(2)&lt;/script&gt;",
+		"&lt;script&gt;alert(3)&lt;/script&gt;",
+		"&lt;script&gt;alert(4)&lt;/script&gt;",
+		"&lt;script&gt;alert(5)&lt;/script&gt;",
+		"&lt;script&gt;alert(6)&lt;/script&gt;",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("rendered message is missing escaped %q:\n%s", want, rendered)
+		}
+	}
+}
+
+func TestBuildMessageRedactsMemoLineOnly(t *testing.T) {
+	fixture := readBuildFixture(t, "t1_input.json")
+	data := fixture.messageData(t)
+	data.Rationale = "fee variance confirmed\n" + testerFreeText
+	message, err := slack.BuildMessage(data, fixture.options(t))
+	if err != nil {
+		t.Fatalf("BuildMessage: %v", err)
+	}
+	rendered := renderedMessageText(message)
+	if !strings.Contains(rendered, "fee variance confirmed") {
+		t.Fatalf("redaction dropped the non-memo rationale line:\n%s", rendered)
+	}
+	assertRedactedFreeText(t, rendered, "mixed rationale")
+}
+
 func TestBuildMessageNoSecrets(t *testing.T) {
 	fixture := readBuildFixture(t, "t1_input.json")
 	message := buildFixtureMessage(t, fixture)
@@ -542,6 +744,44 @@ func TestBuildMessageNoSecrets(t *testing.T) {
 		if strings.Contains(string(encoded), secret) {
 			t.Fatalf("message contains secret-shaped text %q", secret)
 		}
+	}
+}
+
+// renderedMessageText joins every human-visible string in the envelope,
+// including the fallback and button labels, so a leak in any block is caught.
+func renderedMessageText(message slack.OutgoingMessage) string {
+	var content strings.Builder
+	content.WriteString(message.Text)
+	for _, block := range message.Blocks {
+		if block.Text != nil {
+			content.WriteString("\n")
+			content.WriteString(block.Text.Text)
+		}
+		for _, element := range block.Elements {
+			if element.Text != nil {
+				content.WriteString("\n")
+				content.WriteString(element.Text.Text)
+			}
+		}
+	}
+	return content.String()
+}
+
+func assertRedactedFreeText(t *testing.T, rendered, field string) {
+	t.Helper()
+	for _, forbidden := range []string{
+		"4111 1111 1111 1111",
+		"4111111111111111",
+		"4111",
+		"customer memo",
+		"do not print",
+	} {
+		if strings.Contains(strings.ToLower(rendered), forbidden) {
+			t.Fatalf("%s leaked %q into the Slack payload:\n%s", field, forbidden, rendered)
+		}
+	}
+	if !strings.Contains(rendered, "[REDACTED-MEMO]") {
+		t.Fatalf("%s was not replaced with the memo marker:\n%s", field, rendered)
 	}
 }
 

@@ -200,6 +200,58 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
+  /v1/cases/{id}/file:
+    get:
+      tags: [reports]
+      operationId: getCaseFileReport
+      summary: Render one case file as HTML (default) or PDF
+      description: |
+        Read-only projection of one case assembled from the same snapshot as
+        GET /v1/cases/{id}: identity, break and evidence, agent trace, proposal,
+        verifier, policy decision, approvals and outcome. HTML is the default
+        and is served inline; PDF is rendered from the same HTML document with
+        the shared Chrome path and served as an attachment named after the case
+        and the UTC generation date. Every untrusted free-text field is redacted
+        before rendering; raw memos, PANs and policy YAML are never emitted.
+      security:
+        - bearerAuth: []
+      x-required-role: viewer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: format
+          in: query
+          required: false
+          description: Response format; defaults to html.
+          schema:
+            type: string
+            enum: [html, pdf]
+            default: html
+      responses:
+        "200":
+          description: The self-contained HTML case file (inline) or the PDF attachment.
+          content:
+            text/html:
+              schema:
+                type: string
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /v1/reports/daily:
     get:
       tags: [reports]

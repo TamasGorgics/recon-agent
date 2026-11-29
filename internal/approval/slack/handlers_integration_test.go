@@ -387,6 +387,13 @@ func TestHandleRequestPostsOnceAndStoresRef(t *testing.T) {
 	if !strings.Contains(slackBodyText(body), "The bank fee is 12.50 USD") {
 		t.Fatalf("request message missing rationale:\n%s", slackBodyText(body))
 	}
+	wantLink := "<" + handlerCaseFileBaseURL + "/v1/cases/" + p.CaseID + "/file|View case file>"
+	if !strings.Contains(slackBodyText(body), wantLink) {
+		t.Fatalf("request message missing case-file link %q:\n%s", wantLink, slackBodyText(body))
+	}
+	if strings.Contains(slackBodyText(body), handlerCaseFileBaseURL+"/v1/cases/"+p.CaseID+"|") {
+		t.Fatalf("request message still links to the bare case document:\n%s", slackBodyText(body))
+	}
 
 	row, found := f.messageRow(p.ProposalID)
 	if !found {
@@ -515,15 +522,20 @@ func TestHandleUpdateUpdatesInPlaceAndIsIdempotent(t *testing.T) {
 		t.Fatal("decided message still has an actions block")
 	}
 	text := slackBodyText(body)
+	updateLink := "<" + handlerCaseFileBaseURL + "/v1/cases/" + p.CaseID + "/file|View case file>"
 	for _, want := range []string{
 		"Approval approved",
 		handlerApproverDisplayName,
 		"2026-11-19T12:30:00Z",
 		"*Decision* Approved",
+		updateLink,
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("decided message missing %q:\n%s", want, text)
 		}
+	}
+	if strings.Contains(text, handlerCaseFileBaseURL+"/v1/cases/"+p.CaseID+"|") {
+		t.Fatalf("decided message still links to the bare case document:\n%s", text)
 	}
 	row, found := f.messageRow(p.ProposalID)
 	if !found || row.State != slack.StateUpdated {

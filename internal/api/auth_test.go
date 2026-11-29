@@ -54,6 +54,7 @@ func protectedCases(t *testing.T) []protectedCase {
 		{http.MethodPost, RouteReconcile, `{"scope_id":"` + testCaseID + `","from":"2026-11-01","to":"2026-11-07"}`, "application/json", config.RoleAdmin},
 		{http.MethodGet, RouteCases, "", "", config.RoleViewer},
 		{http.MethodGet, "/v1/cases/" + testCaseID, "", "", config.RoleViewer},
+		{http.MethodGet, "/v1/cases/" + testCaseID + "/file", "", "", config.RoleViewer},
 		{http.MethodGet, RouteDailyReport + "?date=2026-11-10", "", "", config.RoleViewer},
 		{http.MethodGet, RouteProposals, "", "", config.RoleViewer},
 		{http.MethodPost, "/v1/proposals/" + testDecisionProposalID + "/decision", `{"decision":"approved"}`, "application/json", config.RoleApprover},

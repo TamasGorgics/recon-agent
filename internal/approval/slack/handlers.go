@@ -712,16 +712,16 @@ func buildDecidedMessage(data MessageData, opts BuildOptions, notice decidedNoti
 
 	lines := []string{"*Decision* " + label}
 	if notice.Approver != "" {
-		lines = append(lines, "*Approver* "+capEscaped(sanitize(notice.Approver), 200))
+		lines = append(lines, "*Approver* "+capEscaped(redactFreeText(notice.Approver), 200))
 	}
 	if !notice.DecidedAt.IsZero() {
 		lines = append(lines, "*Decided* "+notice.DecidedAt.UTC().Format(time.RFC3339))
 	}
 	if notice.Source != "" {
-		lines = append(lines, "*Source* "+capEscaped(sanitize(notice.Source), 64))
+		lines = append(lines, "*Source* "+capEscaped(redactFreeText(notice.Source), 64))
 	}
 	if notice.Reason != "" {
-		lines = append(lines, "*Reason* "+capEscaped(sanitize(notice.Reason), 500))
+		lines = append(lines, "*Reason* "+capEscaped(redactFreeText(notice.Reason), 500))
 	}
 	decisionBlock := Block{
 		Type: "section",
@@ -750,7 +750,7 @@ func buildWithdrawnMessage(data MessageData, opts BuildOptions, reason string) (
 	}
 	lines := []string{"*Status* Withdrawn"}
 	if strings.TrimSpace(reason) != "" {
-		lines = append(lines, "*Reason* "+capEscaped(sanitize(reason), 500))
+		lines = append(lines, "*Reason* "+capEscaped(redactFreeText(reason), 500))
 	}
 	statusBlock := Block{
 		Type: "section",

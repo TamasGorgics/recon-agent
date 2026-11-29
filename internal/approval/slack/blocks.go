@@ -31,6 +31,9 @@ const (
 	maxRationaleRunes = 1200
 	maxHeaderRunes    = 150
 	maxButtonRunes    = 75
+	// maxCaseFileURLRunes bounds the escaped link target. It stays well under
+	// maxSectionRunes once "<...|View case file>" is added.
+	maxCaseFileURLRunes = 2000
 )
 
 // ErrMessageTooLarge reports a rendered message that would exceed a Slack
@@ -44,7 +47,9 @@ var ErrMessageTooLarge = fmt.Errorf("%w: message exceeds Slack limits", ErrInval
 // the database. All strings are untrusted and are escaped/capped here.
 //
 // CaseFileURL is the final browser URL. When empty, BuildOptions.CaseFileBaseURL
-// plus "/v1/cases/<case-id>" is used, so production normally sets only the base.
+// plus "/v1/cases/<case-id>/file" is used, so production normally sets only the
+// base. The assembled URL always targets the rendered case file, not the bare
+// case JSON document.
 type MessageData struct {
 	ProposalID      string
 	ProposalType    string
@@ -371,7 +376,7 @@ func deltaText(data MessageData, details verificationDetails) string {
 func evidenceText(refs []string) string {
 	clean := make([]string, 0, len(refs))
 	for _, ref := range refs {
-		ref = strings.TrimSpace(ref)
+		ref = strings.TrimSpace(redactFreeText(ref))
 		if ref == "" {
 			continue
 		}
@@ -389,7 +394,7 @@ func evidenceText(refs []string) string {
 	}
 	for _, ref := range shown {
 		b.WriteString("\n• ")
-		b.WriteString(capEscaped(sanitize(ref), maxEvidenceRunes))
+		b.WriteString(capEscaped(ref, maxEvidenceRunes))
 	}
 	if remaining := len(clean) - len(shown); remaining > 0 {
 		fmt.Fprintf(&b, "\n+%d more", remaining)
@@ -402,22 +407,22 @@ func verifierText(data MessageData, details verificationDetails) string {
 	switch {
 	case data.PatternVerified != "":
 		lines = append(lines, fmt.Sprintf("*Pattern* %s (verified) · *Result* pass",
-			capEscaped(sanitize(data.PatternVerified), 64)))
+			capEscaped(redactFreeText(data.PatternVerified), 64)))
 	case data.PatternClaimed != "":
 		lines = append(lines, fmt.Sprintf("*Pattern* %s (claimed, unverified) · *Result* not verified",
-			capEscaped(sanitize(data.PatternClaimed), 64)))
+			capEscaped(redactFreeText(data.PatternClaimed), 64)))
 	default:
 		lines = append(lines, "*Pattern* none · *Result* not verified")
 	}
 	if details.Reason != "" {
 		lines = append(lines, "*Verifier reason* "+
-			capEscaped(sanitize(details.Reason), 200))
+			capEscaped(redactFreeText(details.Reason), 200))
 	}
 	return strings.Join(lines, "\n")
 }
 
 func rationaleText(rationale string) string {
-	body := capEscaped(sanitize(rationale), maxRationaleRunes)
+	body := capEscaped(redactFreeText(rationale), maxRationaleRunes)
 	if strings.TrimSpace(body) == "" {
 		body = "No rationale provided."
 	}
@@ -433,7 +438,7 @@ func metadataText(data MessageData, proposalShort, tier string) string {
 		sanitize(tier), data.ProposalVersion, sanitize(expires), proposalShort)
 	if data.PolicyRule != "" {
 		text = fmt.Sprintf("*Risk tier* %s · *Policy rule* %s · *Proposal version* %d · *Expires* %s · *Proposal* %s",
-			sanitize(tier), capEscaped(sanitize(data.PolicyRule), 200),
+			sanitize(tier), capEscaped(redactFreeText(data.PolicyRule), 200),
 			data.ProposalVersion, sanitize(expires), proposalShort)
 	}
 	return text
@@ -499,17 +504,57 @@ func validateRendered(blocks []Block) error {
 }
 
 func resolveCaseFileURL(data MessageData, opts BuildOptions) (string, error) {
+	var (
+		caseURL string
+		err     error
+	)
 	if data.CaseFileURL != "" {
-		return validateCaseFileURL(data.CaseFileURL)
+		caseURL, err = validateCaseFileURL(data.CaseFileURL)
+		if err != nil {
+			return "", err
+		}
+	} else {
+		if strings.TrimSpace(opts.CaseFileBaseURL) == "" {
+			return "", fmt.Errorf("%w: case file URL is required", ErrInvalidMessage)
+		}
+		base, baseErr := validateCaseFileBaseURL(opts.CaseFileBaseURL)
+		if baseErr != nil {
+			return "", baseErr
+		}
+		caseURL = base + "/v1/cases/" + data.CaseID + "/file"
 	}
-	if strings.TrimSpace(opts.CaseFileBaseURL) == "" {
-		return "", fmt.Errorf("%w: case file URL is required", ErrInvalidMessage)
+
+	// The target is embedded inside Slack mrkdwn's <url|label> syntax, so
+	// escape the three characters that could otherwise be read as markup. A
+	// URL that is too long to fit one section is rejected before rendering.
+	escaped := escapeSlackLink(caseURL)
+	if utf8.RuneCountInString(escaped) > maxCaseFileURLRunes {
+		return "", fmt.Errorf("%w: case file URL is %d runes, maximum is %d",
+			ErrMessageTooLarge, utf8.RuneCountInString(escaped), maxCaseFileURLRunes)
 	}
-	base, err := validateCaseFileBaseURL(opts.CaseFileBaseURL)
-	if err != nil {
-		return "", err
+	return escaped, nil
+}
+
+// escapeSlackLink escapes the characters Slack mrkdwn treats as markup when a
+// URL is embedded in a <url|label> link. Validation already rejects quotes,
+// whitespace, and angle brackets; escaping here keeps an ampersand in a path
+// from starting an entity.
+func escapeSlackLink(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	for _, r := range raw {
+		switch r {
+		case '&':
+			b.WriteString("&amp;")
+		case '<':
+			b.WriteString("&lt;")
+		case '>':
+			b.WriteString("&gt;")
+		default:
+			b.WriteRune(r)
+		}
 	}
-	return base + "/v1/cases/" + data.CaseID, nil
+	return b.String()
 }
 
 func validateCaseFileBaseURL(raw string) (string, error) {
@@ -600,7 +645,7 @@ func capEscaped(s string, max int) string {
 }
 
 func sanitizeSide(side string) string {
-	side = sanitize(side)
+	side = redactFreeText(side)
 	if strings.TrimSpace(side) == "" {
 		return "unknown"
 	}
