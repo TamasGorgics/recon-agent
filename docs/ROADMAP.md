@@ -181,7 +181,7 @@ Generated from the task headings. Pick the first unchecked row whose Needs are a
 | ☑ | M5-04 | Ops dashboard | M | M5-03, M1-15 |
 | ☑ | M5-05 | Agent quality dashboard | M | M5-03, M3-04 |
 | ☑ | M5-06 | Daily integrity job | M | M4-08, M1-15, M4-13 |
-| ☐ | M5-07 | Daily reconciliation report | M | M5-06, M4-07 |
+| ☑ | M5-07 | Daily reconciliation report | M | M5-06, M4-07 |
 | ☐ | M5-08 | Case file report | M | M5-01, M4-13, M4-07 |
 | ☐ | M5-09 | Period close | L | M5-06, M4-06 |
 | ☐ | M5-10 | Approval queue UI *(stretch)* | M | M4-11 |
@@ -1138,6 +1138,8 @@ code.
 
 **Done when**
 - A golden HTML test with fixed data and an injected clock; a PDF smoke test (valid file, page count above zero).
+
+**Review gate (2026-11-29):** independent QA returned PASS and the adversary returned 0 blockers at `898710e` after the B1 signed-aging and B2 `auto_approved` fixes. Test PASS with full uncached `make test-integration` green and a 3-page PDF smoke at that HEAD. The roadmap box is ticked on the implementation, test, and review evidence; a later docs-only commit does not change the reviewed code.
 
 ### M5-08 · Case file report · M
 **Spec:** section 14 · **Needs:** M5-01, M4-13, M4-07

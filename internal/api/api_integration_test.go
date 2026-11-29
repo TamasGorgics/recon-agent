@@ -28,6 +28,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/limits"
 	"github.com/TamasGorgics/recon-agent/internal/policy"
 	"github.com/TamasGorgics/recon-agent/internal/policy/verify"
+	"github.com/TamasGorgics/recon-agent/internal/reports"
 	"github.com/TamasGorgics/recon-agent/internal/telemetry"
 	"github.com/TamasGorgics/recon-agent/internal/testdb"
 	"github.com/TamasGorgics/recon-agent/internal/traceability"
@@ -151,6 +152,17 @@ func newAPIFixture(t *testing.T) *apiFixture {
 	if err != nil {
 		t.Fatalf("build slack verifier: %v", err)
 	}
+	reportSource, err := reports.NewSQLSource(app.Pool)
+	if err != nil {
+		t.Fatalf("build report source: %v", err)
+	}
+	reportService, err := reports.NewService(reports.ServiceOptions{
+		Source: reportSource,
+		Clock:  clk,
+	})
+	if err != nil {
+		t.Fatalf("build report service: %v", err)
+	}
 
 	a, err := New(Options{
 		Config:     config.DefaultAPIConfig(),
@@ -165,6 +177,7 @@ func newAPIFixture(t *testing.T) *apiFixture {
 		Proposals:  store,
 		Switches:   switchWriter,
 		Decisions:  approvalService,
+		Reports:    reportService,
 
 		SignatureAuth:     verifier.Middleware,
 		SlackInteractions: interactions,

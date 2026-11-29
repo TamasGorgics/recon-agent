@@ -48,6 +48,7 @@ func TestRouteTable(t *testing.T) {
 		{Method: http.MethodPost, Pattern: RouteReconcile, Auth: AuthAPIKey, Role: config.RoleAdmin},
 		{Method: http.MethodGet, Pattern: RouteCases, Auth: AuthAPIKey, Role: config.RoleViewer},
 		{Method: http.MethodGet, Pattern: RouteCaseFile, Auth: AuthAPIKey, Role: config.RoleViewer},
+		{Method: http.MethodGet, Pattern: RouteDailyReport, Auth: AuthAPIKey, Role: config.RoleViewer},
 		{Method: http.MethodGet, Pattern: RouteProposals, Auth: AuthAPIKey, Role: config.RoleViewer},
 		{Method: http.MethodPost, Pattern: RouteProposalDecision, Auth: AuthAPIKey, Role: config.RoleApprover},
 		{Method: http.MethodPost, Pattern: RouteSlackInteractions, Auth: AuthSignature},

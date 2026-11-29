@@ -16,6 +16,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/config"
 	"github.com/TamasGorgics/recon-agent/internal/ingest"
 	"github.com/TamasGorgics/recon-agent/internal/match"
+	"github.com/TamasGorgics/recon-agent/internal/reports"
 	"github.com/TamasGorgics/recon-agent/internal/telemetry"
 )
 
@@ -149,6 +150,35 @@ func (f *fakeDecisions) DecideByAPIKey(_ context.Context, proposalID string, dec
 	return f.result, f.err
 }
 
+type fakeDailyReports struct {
+	htmlBody  []byte
+	pdfBody   []byte
+	htmlErr   error
+	pdfErr    error
+	htmlDate  reports.Date
+	pdfDate   reports.Date
+	htmlCalls int
+	pdfCalls  int
+}
+
+func (f *fakeDailyReports) RenderHTML(_ context.Context, businessDate reports.Date) ([]byte, error) {
+	f.htmlCalls++
+	f.htmlDate = businessDate
+	if f.htmlErr != nil {
+		return nil, f.htmlErr
+	}
+	return f.htmlBody, nil
+}
+
+func (f *fakeDailyReports) RenderPDF(_ context.Context, businessDate reports.Date) ([]byte, error) {
+	f.pdfCalls++
+	f.pdfDate = businessDate
+	if f.pdfErr != nil {
+		return nil, f.pdfErr
+	}
+	return f.pdfBody, nil
+}
+
 type harness struct {
 	api       *API
 	ingest    *fakeIngest
@@ -159,6 +189,7 @@ type harness struct {
 	proposals *fakeProposalReader
 	switches  *fakeSwitches
 	decisions *fakeDecisions
+	reports   *fakeDailyReports
 	logs      *bytes.Buffer
 }
 
@@ -182,6 +213,7 @@ func newHarness(t *testing.T, mutate func(*Options)) *harness {
 	h.proposals, _ = opts.Proposals.(*fakeProposalReader)
 	h.switches, _ = opts.Switches.(*fakeSwitches)
 	h.decisions, _ = opts.Decisions.(*fakeDecisions)
+	h.reports, _ = opts.Reports.(*fakeDailyReports)
 	return h
 }
 
@@ -201,6 +233,10 @@ func defaultTestOptions(logs *bytes.Buffer) Options {
 		Proposals:  &fakeProposalReader{page: ProposalListPage{Items: []ProposalSummary{}}},
 		Switches:   &fakeSwitches{},
 		Decisions:  &fakeDecisions{},
+		Reports: &fakeDailyReports{
+			htmlBody: []byte("<!DOCTYPE html><html><body>daily report</body></html>"),
+			pdfBody:  []byte("%PDF-1.7 test fixture"),
+		},
 		// The signature route is wired with a deterministic test stub: only
 		// the explicit header reaches the handler, so route-auth tests can
 		// prove an API key or no credentials never authenticate it.

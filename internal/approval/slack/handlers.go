@@ -15,6 +15,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/approval/state"
 	"github.com/TamasGorgics/recon-agent/internal/clock"
 	"github.com/TamasGorgics/recon-agent/internal/outbox"
+	"github.com/TamasGorgics/recon-agent/internal/reports"
 )
 
 // Outbox topic keys. The approval cancel constant intentionally mirrors
@@ -134,17 +135,19 @@ func NewHandlers(opts HandlersOptions) (*Handlers, error) {
 	}, nil
 }
 
-// Map returns the four outbox handlers keyed by topic: the three approval
-// topics plus integrity.failed. cmd/outbox registers the result directly in
-// outbox.WorkerOptions.Handlers. Deploy cmd/outbox with this map before the
-// worker scheduler starts producing integrity.failed rows; an unregistered
-// topic dead-letters immediately.
+// Map returns the five outbox handlers keyed by topic: the three approval
+// topics, integrity.failed, and the bounded daily report summary. cmd/outbox
+// registers the result directly in outbox.WorkerOptions.Handlers. Deploy
+// cmd/outbox with this map before the worker scheduler starts producing
+// integrity.failed or report.daily rows; an unregistered topic dead-letters
+// immediately.
 func (h *Handlers) Map() map[string]outbox.Handler {
 	return map[string]outbox.Handler{
 		approval.TopicApprovalRequest: outbox.HandlerFunc(h.HandleRequest),
 		approval.TopicApprovalUpdate:  outbox.HandlerFunc(h.HandleUpdate),
 		topicApprovalCancel:           outbox.HandlerFunc(h.HandleCancel),
 		topicIntegrityFail:            outbox.HandlerFunc(h.HandleIntegrityFailed),
+		reports.TopicDailyReport:      outbox.HandlerFunc(h.HandleDailyReport),
 	}
 }
 
@@ -460,6 +463,64 @@ func integrityFailureText(payload IntegrityFailedPayload) string {
 	}
 	fmt.Fprintf(&text, "Rerun: recon integrity run --date %s --json\n", payload.RunDate)
 	fmt.Fprintf(&text, "Daily report: integrity_runs row %s", payload.RunID)
+	return text.String()
+}
+
+// HandleDailyReport delivers one report.daily row as a single bounded plain
+// text summary. msg.ID is the outbox row UUID and is sent as client_msg_id for
+// best-effort duplicate suppression; the payload is counts and frozen labels
+// only. It performs no database work.
+func (h *Handlers) HandleDailyReport(ctx context.Context, msg outbox.Message) error {
+	payload, err := parseDailyReportPayload(msg.Payload)
+	if err != nil {
+		return err
+	}
+	if !canonicalUUIDPattern.MatchString(msg.ID) {
+		return fmt.Errorf("%w: outbox message id %q is not a canonical lowercase UUID",
+			ErrInvalidPayload, msg.ID)
+	}
+	text := dailyReportText(payload)
+	if _, err := h.client.PostMessage(ctx, h.channelID, OutgoingMessage{
+		Text:        text,
+		ClientMsgID: msg.ID,
+	}); err != nil {
+		return fmt.Errorf("approval/slack: post daily report for %s: %w", payload.Date, err)
+	}
+	h.logger.Info("approval/slack: posted daily report summary",
+		"date", payload.Date, "integrity_status", payload.IntegrityStatus)
+	return nil
+}
+
+// dailyReportText renders the bounded daily summary. It contains only counts,
+// frozen side labels, and the integrity status.
+func dailyReportText(payload reports.DailyReportPayload) string {
+	var text strings.Builder
+	text.WriteString(":bar_chart: Daily reconciliation report — ")
+	text.WriteString(payload.Date)
+	text.WriteString("\n")
+	fmt.Fprintf(&text, "ledger_candidates: %d, external_candidates: %d, matched: %d\n",
+		payload.Totals.LedgerCandidates, payload.Totals.ExternalCandidates,
+		payload.Totals.Matched)
+	fmt.Fprintf(&text, "unmatched_external: %d, unmatched_ledger: %d\n",
+		payload.Totals.UnmatchedExternal, payload.Totals.UnmatchedLedger)
+	if payload.MatchRateBPS == nil {
+		text.WriteString("match_rate: n/a\n")
+	} else {
+		fmt.Fprintf(&text, "match_rate: %d.%02d%%\n",
+			*payload.MatchRateBPS/100, *payload.MatchRateBPS%100)
+	}
+	text.WriteString("top causes:")
+	if len(payload.TopCauses) == 0 {
+		text.WriteString(" none")
+	} else {
+		for _, cause := range payload.TopCauses {
+			fmt.Fprintf(&text, " %s=%d", cause.Side, cause.Detected)
+		}
+	}
+	text.WriteString("\n")
+	fmt.Fprintf(&text, "aging: %d breaks, %d minor\n", payload.AgingTotal, payload.AgingAmountMinor)
+	fmt.Fprintf(&text, "integrity: %s\n", payload.IntegrityStatus)
+	text.WriteString("Run `recon report daily --date " + payload.Date + "` for the full HTML/PDF report.")
 	return text.String()
 }
 
@@ -937,6 +998,18 @@ func parseIntegrityFailedPayload(raw json.RawMessage) (IntegrityFailedPayload, e
 			return IntegrityFailedPayload{}, fmt.Errorf(
 				"%w: problem_counts[%q] must be positive", ErrInvalidPayload, name)
 		}
+	}
+	return payload, nil
+}
+
+// parseDailyReportPayload validates the bounded report.daily contract.
+func parseDailyReportPayload(raw json.RawMessage) (reports.DailyReportPayload, error) {
+	var payload reports.DailyReportPayload
+	if err := decodeStrictPayload(raw, &payload); err != nil {
+		return reports.DailyReportPayload{}, err
+	}
+	if err := payload.Validate(); err != nil {
+		return reports.DailyReportPayload{}, fmt.Errorf("%w: %v", ErrInvalidPayload, err)
 	}
 	return payload, nil
 }

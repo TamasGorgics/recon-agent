@@ -27,12 +27,15 @@ jobs:
 
   unit:
     runs-on: ubuntu-latest
+    env:
+      RECON_REQUIRE_CHROME: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
+      - uses: browser-actions/setup-chrome@v1
       - run: make test
 
   integration:
