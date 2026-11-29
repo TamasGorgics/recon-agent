@@ -175,7 +175,7 @@ Generated from the task headings. Pick the first unchecked row whose Needs are a
 | ☑ | M4-12 | Slack adapter | L | M4-11, M4-02, M4-07 |
 | ☑ | M4-13 | Audit verification, actor typing, traceability | M | M1-05, M4-06, M4-11 |
 | ☑ | M4-14 | Simulated approver, end-to-end pipeline, and M4 gate | M | M3-04, M4-06, M4-10, M4-11, M4-13 |
-| ☐ | M5-01 | OpenTelemetry tracing | M | M2-09, M4-06 |
+| ☑ | M5-01 | OpenTelemetry tracing | M | M2-09, M4-06 |
 | ☑ | M5-02 | Replay | M | M2-09 |
 | ☑ | M5-03 | Prometheus metrics | S | M4-02 |
 | ☑ | M5-04 | Ops dashboard | M | M5-03, M1-15 |
@@ -912,7 +912,7 @@ Goal: you can see what the system and the agent are doing, replay any run, produ
 **Done when**
 - An in-memory exporter test asserts the span tree and attributes; `trace_id` is present on the run, proposal, and audit rows; a demo trace is visible in Phoenix (manual check).
 
-**Evidence note (2026-11-22; box intentionally unticked).** The automated legs
+**Evidence note (2026-11-22).** The automated legs
 are delivered: in-memory exporter tests assert the span tree/attributes, and the
 persistence tests assert `trace_id` on `agent_runs`, `proposals`, and
 `audit_log`. The level-2 demo receipt passed against pinned
@@ -923,12 +923,20 @@ recorded `04261564286eebd63c58c28112e54b52`), 15 spans (`case.run` root plus 5
 `llm.call`/9 `tool.call` children), and matching run/proposal trace IDs. Trace
 IDs are random per run; the earlier W4 demo recorded
 `8be7a7fb82e767c73d3fe8f85a347a52`. The done-when "visible in Phoenix (manual
-check)" is level 3 and remains `PENDING (manual UI check)`; an API receipt is
-not UI evidence and this note makes no UI claim. Tick this box only after a
-human opens <http://localhost:6006> and confirms the tree. The schema delta and
+check)" is level 3; an API receipt is not UI evidence. The schema delta and
 boundaries are recorded as Q-99 in `docs/open-questions.md`, along with the
 non-blocking follow-ups (under-limit payload UTF-8, remote span-context
 hardening, evidence-process notes).
+
+**Review gate (2026-11-29):** the human level-3 UI check passed. A human opened
+<http://localhost:6006>, searched trace
+`04b7374225fc3ddba73ff302d5bfce4c`, and confirmed the tree: 15 spans, one
+`case.run` root, 5 `llm.call`, and 9 `tool.call` children, including one
+expected ERROR `tool.call` from the scripted M2 typo scenario. The receipt line
+was `PHOENIX_LEVEL2 trace_id=04b7374225fc3ddba73ff302d5bfce4c spans=15
+service_name=recon-agent llm_calls=5 tool_calls=9 otlp=http://localhost:4318
+api=http://localhost:6006`. The roadmap box is ticked on the human UI
+confirmation; the level-1/level-2 evidence above is unchanged.
 
 ### M5-02 · Replay · M
 **Spec:** section 12; section 19 · **Needs:** M2-09

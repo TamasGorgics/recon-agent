@@ -164,10 +164,14 @@ docker compose down -v                   # deletes local traces too
 ```
 
 Open <http://localhost:6006> for the UI. UI visibility is a separate,
-human-gated evidence level: **M5-01 records level 2 only.** Level 3 is
-`PENDING (manual UI check)`, an API query is not UI evidence, and the roadmap
-M5-01 box stays unticked until a human opens the UI and confirms the tree. Do
-not describe a passing receipt test as proof that the UI renders the trace.
+human-gated evidence level. Level 3 was confirmed on **2026-11-29**: a human
+opened the UI and confirmed the tree for trace
+`04b7374225fc3ddba73ff302d5bfce4c` (15 spans: one `case.run` root, 5
+`llm.call`, 9 `tool.call`; one expected ERROR `tool.call` from the scripted M2
+typo scenario), matching the `PHOENIX_LEVEL2` receipt line for that run. That
+confirmation is per run: a future demo still needs its own human UI check, an
+API query is not UI evidence, and a passing receipt test is not proof that the
+UI renders the trace.
 
 ## Demo trace path
 
@@ -263,7 +267,7 @@ curl -fsS http://localhost:6006/graphql \
 |---|---|
 | 1 | In-memory exporter unit tests: span names, parent/child IDs, attributes, status |
 | 2 | OTLP export to Phoenix plus the REST/GraphQL receipt query above |
-| 3 | Human opens the UI and confirms the tree; `PENDING (manual UI check)` until then |
+| 3 | Human opens the UI and confirms the tree; confirmed 2026-11-29 for the trace above, still required for each future demo run |
 
 Do not promote a level-2 API answer to level 3. If Phoenix cannot start, record
 the exact error and mark receipt evidence BLOCKED; the level-1 tests still

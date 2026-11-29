@@ -10,10 +10,13 @@ requirements. Decisions and accepted boundaries are recorded in
 For OpenTelemetry span/Phoenix documentation and the M5-01 trace-ID
 persistence path (`agent_runs`, `proposals`, and audit entries), see
 `docs/telemetry.md`. M4-13's readers surface the persisted IDs; M5-01 writes
-them from the active span context. Level-3 Phoenix UI visibility remains
-`PENDING (manual UI check)`. For replaying one recorded run with
-`recon replay` (read-only load, exact/rerun, and hash boundaries), see
-`docs/replay.md`.
+them from the active span context. Level-3 Phoenix UI visibility was
+human-confirmed on 2026-11-29 for trace
+`04b7374225fc3ddba73ff302d5bfce4c` (15 spans: one `case.run` root, 5
+`llm.call`, 9 `tool.call`; one expected ERROR `tool.call`); the roadmap M5-01
+box is ticked, and future demos still need their own human UI check. For
+replaying one recorded run with `recon replay` (read-only load, exact/rerun,
+and hash boundaries), see `docs/replay.md`.
 
 Neither CLI command writes to the database: both open one `REPEATABLE READ`,
 `READ ONLY` transaction and only roll it back. Both need only `database.app_url`
@@ -230,9 +233,11 @@ schema change.
   the central `audit_log.trace_id` fallback from the active span context only
   (A6 boundary above; see also `docs/telemetry.md`). Rows written by
   non-traced paths and historical rows stay NULL; readers render the ID as
-  missing rather than inventing one. Phoenix UI visibility is still
-  `PENDING (manual UI check)`; a level-2 API receipt must not be presented as
-  UI evidence.
+  missing rather than inventing one. Phoenix UI visibility was human-confirmed
+  on 2026-11-29 for trace `04b7374225fc3ddba73ff302d5bfce4c` (15 spans; one
+  expected ERROR `tool.call`), the roadmap M5-01 box is ticked, and future
+  demos still need their own human UI check. A level-2 API receipt must not be
+  presented as UI evidence.
 - The simulated approver, `recon-eval run --e2e`, and `TestMilestone4Gate`
   are M4-14, not part of this deliverable.
 - The e2e test seeds `agent_runs` and `proposals` by SQL because those insert
