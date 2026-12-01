@@ -182,7 +182,7 @@ Generated from the task headings. Pick the first unchecked row whose Needs are a
 | ☑ | M5-05 | Agent quality dashboard | M | M5-03, M3-04 |
 | ☑ | M5-06 | Daily integrity job | M | M4-08, M1-15, M4-13 |
 | ☑ | M5-07 | Daily reconciliation report | M | M5-06, M4-07 |
-| ☐ | M5-08 | Case file report | M | M5-01, M4-13, M4-07 |
+| ☑ | M5-08 | Case file report | M | M5-01, M4-13, M4-07 |
 | ☐ | M5-09 | Period close | L | M5-06, M4-06 |
 | ☐ | M5-10 | Approval queue UI *(stretch)* | M | M4-11 |
 | ☐ | M5-11 | Weekly eval report *(stretch)* | S | M3-05 |
@@ -1157,6 +1157,8 @@ code.
 
 **Done when**
 - A golden test on a full e2e case; the Slack message contains a working link.
+
+**Review gate (2026-12-01):** independent QA returned PASS and the adversary returned 0 blockers at `afb2f47` after the B1 redactor boundary fix for overlapping PAN and UUID-shaped suffixes. Test PASS with full integration green (68 packages) and a 2-page PDF smoke at that HEAD. The roadmap box is ticked on the implementation, test, and review evidence; a later docs-only commit does not change the reviewed code.
 
 ### M5-09 · Period close · L
 **Spec:** FIN-56, FIN-57; section 14 · **Needs:** M5-06, M4-06

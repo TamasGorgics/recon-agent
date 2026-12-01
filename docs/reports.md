@@ -2,6 +2,8 @@
 
 The daily reconciliation report is a single, self-contained view of one reconciliation day: match rate, break mix, aging, agent activity, pending approvals, a bounded list of notable exceptions, and integrity/tie-out status. It is rendered on demand as HTML or PDF, and a summary variant is delivered to Slack.
 
+The per-case counterpart is the [case file report](case-file.md), served at `GET /v1/cases/{id}/file` as HTML or PDF. It uses the same Chrome PDF path; this page covers only the daily report.
+
 ## Invocation
 
 **CLI**

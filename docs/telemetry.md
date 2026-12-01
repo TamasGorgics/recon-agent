@@ -133,6 +133,25 @@ telemetry flushes with a fresh `context.WithTimeout(context.Background(), 5s)`.
 A flush failure is logged; it does not turn a successful command into a
 failure. An invalid telemetry configuration still fails startup.
 
+### Case-file Phoenix links
+
+The case file report (`GET /v1/cases/{id}/file`) links a rendered case to its
+trace in the Phoenix UI. Two optional, non-secret variables control the link:
+
+| Variable | Default | Effect |
+|---|---|---|
+| `PHOENIX_UI_URL` | `http://localhost:6006` | Phoenix UI base URL. |
+| `PHOENIX_PROJECT` | `default` | Phoenix project name. |
+
+The link is `{PHOENIX_UI_URL}/projects/{PHOENIX_PROJECT}/traces/{trace_id}` and
+is rendered only when the case has a persisted trace ID that is exactly 32
+lowercase hex characters. An invalid base (not absolute `http`/`https`, has
+userinfo/query/fragment), an invalid project, or a missing/invalid trace ID
+omits the link; it never fails the report. Building the link makes no request to
+Phoenix, so these values do not affect OTLP export. The `PHOENIX_URL` input of
+the opt-in receipt test below is a separate test setting, not this link
+configuration. Details: [`docs/case-file.md`](case-file.md).
+
 ## Local Phoenix viewer
 
 `compose.yaml` contains one dev-only Phoenix service pinned to

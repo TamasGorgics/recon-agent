@@ -113,7 +113,7 @@ contains empty placeholders only.
 
 `SLACK_CASE_FILE_BASE_URL` is the case-file base URL used in messages, for example
 `https://recon.example.com`; the message links to
-`<base>/v1/cases/<case-id>`. It must be an absolute URL without userinfo,
+`<base>/v1/cases/<case-id>/file`. It must be an absolute URL without userinfo,
 query, or fragment, and the trailing slash is normalized away. The link is
 built server-side; row data never supplies a URL.
 
