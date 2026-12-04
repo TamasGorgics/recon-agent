@@ -146,6 +146,41 @@ func TestParseApprovalRequestPayload(t *testing.T) {
 	}
 }
 
+// TestBuildDecidedMessageKeepsCaseFileLink proves the in-place approval.update
+// edit reuses the frozen request blocks and therefore keeps the /file link.
+func TestBuildDecidedMessageKeepsCaseFileLink(t *testing.T) {
+	t.Parallel()
+	data := testMessageData()
+	opts := testBuildOptions()
+	message, err := buildDecidedMessage(data, opts, decidedNotice{
+		Decision:  approval.DecisionApproved,
+		Source:    "slack",
+		Approver:  "Ada Approver",
+		DecidedAt: time.Date(2026, 11, 19, 12, 30, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("buildDecidedMessage: %v", err)
+	}
+
+	want := "<https://cases.example.test/v1/cases/" + data.CaseID + "/file|View case file>"
+	bare := "https://cases.example.test/v1/cases/" + data.CaseID + "|"
+	found := false
+	for _, block := range message.Blocks {
+		if block.Text == nil {
+			continue
+		}
+		if strings.Contains(block.Text.Text, want) {
+			found = true
+		}
+		if strings.Contains(block.Text.Text, bare) {
+			t.Fatalf("decided message still links to the bare case document: %q", block.Text.Text)
+		}
+	}
+	if !found {
+		t.Fatalf("decided message is missing the case-file link %q", want)
+	}
+}
+
 func TestParseApprovalUpdatePayload(t *testing.T) {
 	t.Parallel()
 	valid := `{"proposal_id":"11111111-2222-3333-4444-555555555555",` +
@@ -351,6 +386,61 @@ func TestBuildWithdrawnMessageEscapesAndCapsReason(t *testing.T) {
 	// include all 900 x's.
 	if strings.Contains(joined, strings.Repeat("x", 600)) {
 		t.Fatal("withdrawn reason was not capped")
+	}
+}
+
+// updateFreeText is the M5-08 tester probe string. approval.update reuses the
+// frozen request blocks and adds its own reason/source/approver lines, so every
+// one of those fields must drop a memo/PAN line before rendering.
+const updateFreeText = "customer memo: card 4111 1111 1111 1111 do not print"
+
+func TestBuildDecidedMessageRedactsFreeText(t *testing.T) {
+	t.Parallel()
+	data := testMessageData()
+	data.Rationale = updateFreeText
+	data.Evidence = []string{updateFreeText}
+	data.PolicyRule = updateFreeText
+	message, err := buildDecidedMessage(data, testBuildOptions(), decidedNotice{
+		Decision:  approval.DecisionApproved,
+		Source:    updateFreeText,
+		Approver:  updateFreeText,
+		DecidedAt: time.Date(2026, 11, 19, 12, 30, 0, 0, time.UTC),
+		Reason:    updateFreeText,
+	})
+	if err != nil {
+		t.Fatalf("buildDecidedMessage: %v", err)
+	}
+	assertUpdateRedacted(t, message)
+}
+
+func TestBuildWithdrawnMessageRedactsReason(t *testing.T) {
+	t.Parallel()
+	message, err := buildWithdrawnMessage(testMessageData(), testBuildOptions(), updateFreeText)
+	if err != nil {
+		t.Fatalf("buildWithdrawnMessage: %v", err)
+	}
+	assertUpdateRedacted(t, message)
+}
+
+func assertUpdateRedacted(t *testing.T, message OutgoingMessage) {
+	t.Helper()
+	rendered := renderBlockText(message.Blocks) + "\n" + message.Text
+	for _, forbidden := range []string{
+		"4111 1111 1111 1111",
+		"4111111111111111",
+		"4111",
+		"customer memo",
+		"do not print",
+	} {
+		if strings.Contains(strings.ToLower(rendered), forbidden) {
+			t.Fatalf("approval update leaked %q:\n%s", forbidden, rendered)
+		}
+	}
+	if !strings.Contains(rendered, "[REDACTED-MEMO]") {
+		t.Fatalf("approval update did not apply the memo marker:\n%s", rendered)
+	}
+	if strings.Contains(rendered, "<script>") {
+		t.Fatalf("approval update contains an unescaped <script> tag:\n%s", rendered)
 	}
 }
 

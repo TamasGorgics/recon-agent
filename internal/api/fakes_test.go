@@ -180,17 +180,18 @@ func (f *fakeDailyReports) RenderPDF(_ context.Context, businessDate reports.Dat
 }
 
 type harness struct {
-	api       *API
-	ingest    *fakeIngest
-	matcher   *fakeMatcher
-	cases     *fakeCases
-	caseList  *fakeCaseReader
-	caseFile  *fakeCaseFile
-	proposals *fakeProposalReader
-	switches  *fakeSwitches
-	decisions *fakeDecisions
-	reports   *fakeDailyReports
-	logs      *bytes.Buffer
+	api         *API
+	ingest      *fakeIngest
+	matcher     *fakeMatcher
+	cases       *fakeCases
+	caseList    *fakeCaseReader
+	caseFile    *fakeCaseFile
+	caseFilePDF *fakeCaseFilePDF
+	proposals   *fakeProposalReader
+	switches    *fakeSwitches
+	decisions   *fakeDecisions
+	reports     *fakeDailyReports
+	logs        *bytes.Buffer
 }
 
 func newHarness(t *testing.T, mutate func(*Options)) *harness {
@@ -210,6 +211,7 @@ func newHarness(t *testing.T, mutate func(*Options)) *harness {
 	h.cases, _ = opts.Cases.(*fakeCases)
 	h.caseList, _ = opts.CaseReader.(*fakeCaseReader)
 	h.caseFile, _ = opts.CaseFile.(*fakeCaseFile)
+	h.caseFilePDF, _ = opts.CaseFilePDF.(*fakeCaseFilePDF)
 	h.proposals, _ = opts.Proposals.(*fakeProposalReader)
 	h.switches, _ = opts.Switches.(*fakeSwitches)
 	h.decisions, _ = opts.Decisions.(*fakeDecisions)
@@ -230,9 +232,12 @@ func defaultTestOptions(logs *bytes.Buffer) Options {
 		Cases:      &fakeCases{},
 		CaseReader: &fakeCaseReader{page: CaseListPage{Items: []CaseSummary{}}},
 		CaseFile:   &fakeCaseFile{},
-		Proposals:  &fakeProposalReader{page: ProposalListPage{Items: []ProposalSummary{}}},
-		Switches:   &fakeSwitches{},
-		Decisions:  &fakeDecisions{},
+		CaseFilePDF: &fakeCaseFilePDF{
+			body: []byte("%PDF-1.7 case file fixture"),
+		},
+		Proposals: &fakeProposalReader{page: ProposalListPage{Items: []ProposalSummary{}}},
+		Switches:  &fakeSwitches{},
+		Decisions: &fakeDecisions{},
 		Reports: &fakeDailyReports{
 			htmlBody: []byte("<!DOCTYPE html><html><body>daily report</body></html>"),
 			pdfBody:  []byte("%PDF-1.7 test fixture"),

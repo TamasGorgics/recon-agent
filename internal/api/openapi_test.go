@@ -20,7 +20,20 @@ type openAPIOperation struct {
 	Security      *[]map[string][]string `yaml:"security"`
 	XAuthKind     string                 `yaml:"x-auth-kind"`
 	XRequiredRole string                 `yaml:"x-required-role"`
+	Parameters    []openAPIParameter     `yaml:"parameters"`
 	Responses     map[string]yaml.Node   `yaml:"responses"`
+}
+
+type openAPIParameter struct {
+	Name     string `yaml:"name"`
+	In       string `yaml:"in"`
+	Required bool   `yaml:"required"`
+	Schema   struct {
+		Type    string   `yaml:"type"`
+		Format  string   `yaml:"format"`
+		Enum    []string `yaml:"enum"`
+		Default string   `yaml:"default"`
+	} `yaml:"schema"`
 }
 
 type openAPIDocument struct {
@@ -51,6 +64,7 @@ var openAPIStatusSets = map[string][]string{
 	"POST " + RouteIngest:            {"200", "400", "401", "403", "413", "415", "500"},
 	"POST " + RouteReconcile:         {"200", "400", "401", "403", "404", "413", "415", "500"},
 	"GET " + RouteCases:              {"200", "400", "401", "403", "500"},
+	"GET " + RouteCase:               {"200", "400", "401", "403", "404", "500"},
 	"GET " + RouteCaseFile:           {"200", "400", "401", "403", "404", "500"},
 	"GET " + RouteDailyReport:        {"200", "400", "401", "403", "500"},
 	"GET " + RouteProposals:          {"200", "400", "401", "403", "500"},
@@ -390,4 +404,84 @@ func containsString(values []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// TestOpenAPICaseFileReportContract pins the rendered case-file operation: the
+// path parameter is a UUID, format is an html|pdf enum defaulting to html, the
+// 200 response documents both bodies, and the operation keeps the case-read
+// bearer/viewer security. The generic route contract covers the status set.
+func TestOpenAPICaseFileReportContract(t *testing.T) {
+	document := loadOpenAPI(t)
+	item, ok := document.Paths[RouteCaseFile]
+	if !ok {
+		t.Fatalf("OpenAPI is missing %q", RouteCaseFile)
+	}
+	operation, ok := item["get"]
+	if !ok {
+		t.Fatalf("OpenAPI path %q has no get operation", RouteCaseFile)
+	}
+	if operation.Security == nil || len(*operation.Security) != 1 {
+		t.Fatalf("case-file operation security = %v", operation.Security)
+	}
+	if bearer, ok := (*operation.Security)[0]["bearerAuth"]; !ok || len(bearer) != 0 {
+		t.Fatalf("case-file operation security = %+v", *operation.Security)
+	}
+	if operation.XRequiredRole != "viewer" {
+		t.Fatalf("x-required-role = %q, want viewer", operation.XRequiredRole)
+	}
+
+	var idParam, formatParam *openAPIParameter
+	for i := range operation.Parameters {
+		parameter := &operation.Parameters[i]
+		switch parameter.Name {
+		case "id":
+			idParam = parameter
+		case "format":
+			formatParam = parameter
+		}
+	}
+	if idParam == nil || idParam.In != "path" || !idParam.Required ||
+		idParam.Schema.Type != "string" || idParam.Schema.Format != "uuid" {
+		t.Fatalf("id parameter = %+v", idParam)
+	}
+	if formatParam == nil || formatParam.In != "query" || formatParam.Required {
+		t.Fatalf("format parameter = %+v", formatParam)
+	}
+	wantEnum := []string{"html", "pdf"}
+	if len(formatParam.Schema.Enum) != len(wantEnum) {
+		t.Fatalf("format enum = %v, want %v", formatParam.Schema.Enum, wantEnum)
+	}
+	for i, value := range wantEnum {
+		if formatParam.Schema.Enum[i] != value {
+			t.Fatalf("format enum[%d] = %q, want %q", i, formatParam.Schema.Enum[i], value)
+		}
+	}
+	if formatParam.Schema.Default != "html" {
+		t.Fatalf("format default = %q, want html", formatParam.Schema.Default)
+	}
+
+	var okResponse struct {
+		Content map[string]yaml.Node `yaml:"content"`
+	}
+	decodeNode(t, operation.Responses["200"], &okResponse)
+	for _, media := range []string{"text/html", "application/pdf"} {
+		if _, ok := okResponse.Content[media]; !ok {
+			t.Fatalf("200 response is missing %q content", media)
+		}
+	}
+	var pdfMedia struct {
+		Schema struct {
+			Type   string `yaml:"type"`
+			Format string `yaml:"format"`
+		} `yaml:"schema"`
+	}
+	decodeNode(t, okResponse.Content["application/pdf"], &pdfMedia)
+	if pdfMedia.Schema.Type != "string" || pdfMedia.Schema.Format != "binary" {
+		t.Fatalf("PDF media schema = %+v, want string/binary", pdfMedia.Schema)
+	}
+	for _, status := range []string{"200", "400", "401", "403", "404", "500"} {
+		if _, ok := operation.Responses[status]; !ok {
+			t.Fatalf("case-file operation is missing status %s", status)
+		}
+	}
 }

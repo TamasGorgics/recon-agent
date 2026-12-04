@@ -532,11 +532,14 @@ M5-01 contract. M5-02+ (replay, metrics, reports, retention) is out of scope.
   OTLP/gRPC. `PHOENIX_ENABLE_AUTH=false` is **dev-only**: the image sets a
   non-loopback `PHOENIX_HOST`, which otherwise enables auth and rejects OTLP
   with 401. The ports must not be exposed on an untrusted network.
-- **UI visibility is PENDING (human).** Level 1 is the in-memory span/attribute
-  tests; level 2 is the OTLP export plus the Phoenix REST/GraphQL receipt
-  query; level 3 is a human opening <http://localhost:6006> and confirming the
-  tree. M5-01 records only level 2. Level 3 is `PENDING (manual UI check)`, so
-  the roadmap M5-01 box remains unticked until a human records the check.
+- **UI visibility is confirmed (human, 2026-11-29).** Level 1 is the in-memory
+  span/attribute tests; level 2 is the OTLP export plus the Phoenix REST/GraphQL
+  receipt query; level 3 is a human opening <http://localhost:6006> and
+  confirming the tree. A human confirmed the tree on 2026-11-29 for trace
+  `04b7374225fc3ddba73ff302d5bfce4c` (15 spans: one `case.run` root, 5
+  `llm.call`, 9 `tool.call`; one expected ERROR `tool.call` from the scripted M2
+  typo scenario). The roadmap M5-01 box is ticked; future demos still need
+  their own human UI check, and a level-2 receipt is not UI evidence.
 - **OTLP/HTTP default, gRPC by env (A2).** `http/protobuf` on the OTLP/HTTP
   endpoint is the default (`OTEL_EXPORTER_OTLP_PROTOCOL`, default
   `http/protobuf`; a base endpoint gets `/v1/traces` appended). gRPC
@@ -583,9 +586,11 @@ M5-01 contract. M5-02+ (replay, metrics, reports, retention) is out of scope.
   `04261564286eebd63c58c28112e54b52` (tester), each with **15 spans**
   (`case.run` root plus 5 `llm.call`/9 `tool.call` children) and
   `service.name=recon-agent`; the earlier W4 demo recorded
-  `8be7a7fb82e767c73d3fe8f85a347a52`. Trace IDs are random per run. That is
-  level 2, not UI evidence; the level-3 check stays pending. `make demo` remains
-  the M5-12 stub and is not cited.
+  `8be7a7fb82e767c73d3fe8f85a347a52`. Trace IDs are random per run. Those are
+  level-2 receipts, not UI evidence; the human level-3 check was confirmed on
+  2026-11-29 for trace `04b7374225fc3ddba73ff302d5bfce4c` (15 spans, same
+  shape), and future demos still need their own human UI check. `make demo`
+  remains the M5-12 stub and is not cited.
 - **No M5-02+ scope.** M5-01 adds no replay, Prometheus metrics, dashboards,
   reports, retention/redaction job, scheduler, or spec edit. The only migration
   is the `proposals.trace_id` change above.
@@ -622,7 +627,7 @@ M5-01 contract. M5-02+ (replay, metrics, reports, retention) is out of scope.
 
 | ID | Finding | Target | Proposed change |
 |---|---|---|---|
-| Q-99 | **RESOLVED (M5-01) for the implementation; spec §3.1 amendment deferred to a future spec revision:** `proposals.trace_id` is a roadmap-required schema delta recorded in the addendum above (nullable, no backfill, no index, no new grant). M5-01 also records the frozen boundaries: trace-ID correlation only for async policy/executor (no `traceparent`/links); Phoenix 22 `4318:6006` mapping with dev-only `PHOENIX_ENABLE_AUTH=false`; level-3 UI visibility PENDING a human check (the roadmap box stays unticked); OTLP/HTTP default with gRPC via env; payload capture off by default and never prompts/memos/args; no inbound server span so `X-Trace-ID` may differ; `cmd/outbox` unwired; no global provider mutation; OTel v1.47.0 pinned; level-2 demo receipt recorded with 15 spans and no UI claim; no M5-02+ scope. Residual follow-ups (under-limit UTF-8, remote span-context hardening, evidence-process notes) are listed in the addendum above. | Spec §3.1 / M5-01 / docs consumers / ops | Amend spec §3.1 for `proposals.trace_id` only in a future spec revision; keep the correlation-only, capture-off, dev-only-Phoenix, and no-global-provider contracts; keep the M5-01 box unticked until a human records the Phoenix UI check; do not cite level 2 as level 3; close the two technical residuals before relying on payload capture or inbound trace propagation. |
+| Q-99 | **RESOLVED (M5-01) for the implementation; spec §3.1 amendment deferred to a future spec revision:** `proposals.trace_id` is a roadmap-required schema delta recorded in the addendum above (nullable, no backfill, no index, no new grant). M5-01 also records the frozen boundaries: trace-ID correlation only for async policy/executor (no `traceparent`/links); Phoenix 22 `4318:6006` mapping with dev-only `PHOENIX_ENABLE_AUTH=false`; level-3 UI visibility human-confirmed 2026-11-29 for trace `04b7374225fc3ddba73ff302d5bfce4c` (15 spans; one expected ERROR `tool.call`), the roadmap box is ticked, and future demos still need their own human UI check; OTLP/HTTP default with gRPC via env; payload capture off by default and never prompts/memos/args; no inbound server span so `X-Trace-ID` may differ; `cmd/outbox` unwired; no global provider mutation; OTel v1.47.0 pinned; level-2 demo receipt recorded with 15 spans (not UI evidence); no M5-02+ scope. Residual follow-ups (under-limit UTF-8, remote span-context hardening, evidence-process notes) are listed in the addendum above. | Spec §3.1 / M5-01 / docs consumers / ops | Amend spec §3.1 for `proposals.trace_id` only in a future spec revision; keep the correlation-only, capture-off, dev-only-Phoenix, and no-global-provider contracts; keep the per-demo human UI check requirement (the 2026-11-29 confirmation covers one run only); do not cite level 2 as level 3; close the two technical residuals before relying on payload capture or inbound trace propagation. |
 
 ## M5-02 Replay (Q-100)
 
@@ -1304,10 +1309,10 @@ is not used to reinterpret or waive the approved contract.
   `Escalation reasons`, `Escalation rate`. No agent may mark this PASS.
 - **No M5-06/M6 scope and no `docs/spec.md` edit.** M5-05 adds no daily
   integrity job, alerting, application services, new compose service,
-  datasource, role, or base-table grant. M5-01 remains unticked and M5-06 is
-  untouched. `docs/spec.md` is unchanged; this entry, `docs/agent-quality.md`,
-  `docs/dashboards.md`, and `deploy/grafana/README.md` are the delivered
-  documentation.
+  datasource, role, or base-table grant. M5-01 is ticked on the human Phoenix
+  UI confirmation of 2026-11-29 and M5-06 is untouched. `docs/spec.md` is
+  unchanged; this entry, `docs/agent-quality.md`, `docs/dashboards.md`, and
+  `deploy/grafana/README.md` are the delivered documentation.
 
 | ID | Finding | Target | Proposed change |
 |---|---|---|---|

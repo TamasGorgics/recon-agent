@@ -25,3 +25,17 @@ Requires a viewer Bearer API key.
 **PDF** needs Chrome; point `CHROME_PATH` at the binary. HTML and Slack delivery do not need Chrome.
 
 Full behaviour, date semantics, and limitations: [`docs/reports.md`](docs/reports.md).
+
+## Case file report
+
+One report answers "what happened on this case?" — identity and status, break and evidence, agent trace summary with a Phoenix link, proposal, verifier, policy decision, approvers, and outcome — as HTML or PDF.
+
+**API**
+
+```
+GET /v1/cases/{id}/file?format=html|pdf
+```
+
+Requires a viewer Bearer API key. HTML is the default and is served inline; PDF is an attachment and needs Chrome (`CHROME_PATH`). Slack approval messages link to the same endpoint. PANs and memo text are redacted before rendering.
+
+Full behaviour, redaction, and limitations: [`docs/case-file.md`](docs/case-file.md).

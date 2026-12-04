@@ -1,7 +1,7 @@
 // Command api runs the reconciliation HTTP API. It opens only the recon_app
-// role pool, serves the eleven documented routes, and shuts down gracefully on
-// SIGINT/SIGTERM. The daily-report PDF path requires a local Chrome/Chromium;
-// HTML is independent of it.
+// role pool, serves the twelve documented routes, and shuts down gracefully on
+// SIGINT/SIGTERM. The daily-report and case-file PDF paths require a local
+// Chrome/Chromium; HTML is independent of it.
 package main
 
 import (
@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/approval/state"
 	"github.com/TamasGorgics/recon-agent/internal/audit"
 	"github.com/TamasGorgics/recon-agent/internal/bizdays"
+	"github.com/TamasGorgics/recon-agent/internal/casefile"
 	"github.com/TamasGorgics/recon-agent/internal/cases"
 	caselifecycle "github.com/TamasGorgics/recon-agent/internal/cases/lifecycle"
 	"github.com/TamasGorgics/recon-agent/internal/clock"
@@ -36,6 +38,29 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/reports"
 	"github.com/TamasGorgics/recon-agent/internal/telemetry"
 )
+
+// Phoenix link configuration. Both values are non-secret and optional; the
+// defaults point at the local compose Phoenix UI. Invalid values are handled
+// by casefile.BuildPhoenixURL, which omits the link instead of failing a render.
+const (
+	envPhoenixUIURL   = "PHOENIX_UI_URL"
+	envPhoenixProject = "PHOENIX_PROJECT"
+)
+
+// phoenixConfigFromEnv reads the optional Phoenix UI link configuration with
+// the documented defaults. It never treats the values as secrets and performs
+// no request.
+func phoenixConfigFromEnv() casefile.PhoenixConfig {
+	base := strings.TrimSpace(os.Getenv(envPhoenixUIURL))
+	if base == "" {
+		base = casefile.DefaultPhoenixBaseURL
+	}
+	project := strings.TrimSpace(os.Getenv(envPhoenixProject))
+	if project == "" {
+		project = casefile.DefaultPhoenixProject
+	}
+	return casefile.PhoenixConfig{BaseURL: base, Project: project}
+}
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -249,11 +274,16 @@ func serveAPI(ctx context.Context, cfg config.Config, logger *slog.Logger, telem
 		Cases:      caseService,
 		CaseReader: store,
 		CaseFile:   store,
-		Proposals:  store,
-		Switches:   api.NewSwitchWriter(app.Pool, clk),
-		Decisions:  approvalService,
-		Reports:    reportService,
-		Metrics:    processMetrics,
+		// One PDF adapter for the process: Chrome discovery stays lazy, so an
+		// environment without a browser still serves every HTML route and
+		// returns the gated 500 only for format=pdf.
+		CaseFilePDF:     &reports.ChromePDF{},
+		CaseFilePhoenix: phoenixConfigFromEnv(),
+		Proposals:       store,
+		Switches:        api.NewSwitchWriter(app.Pool, clk),
+		Decisions:       approvalService,
+		Reports:         reportService,
+		Metrics:         processMetrics,
 
 		SignatureAuth:     signatureVerifier.Middleware,
 		SlackInteractions: interactions,

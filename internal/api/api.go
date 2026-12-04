@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/TamasGorgics/recon-agent/internal/approval"
+	"github.com/TamasGorgics/recon-agent/internal/casefile"
 	"github.com/TamasGorgics/recon-agent/internal/cases"
 	"github.com/TamasGorgics/recon-agent/internal/clock"
 	"github.com/TamasGorgics/recon-agent/internal/config"
@@ -92,6 +93,14 @@ type Options struct {
 	Decisions  DecisionService
 	Reports    DailyReportRenderer
 
+	// CaseFilePDF converts the rendered case-file HTML into PDF through the
+	// shared reports renderer (ChromePDF in production). The same HTML feeds
+	// both formats; no second PDF engine is introduced.
+	CaseFilePDF reports.PDFRenderer
+	// CaseFilePhoenix configures the optional Phoenix trace link in the case
+	// file. The zero value applies the casefile package defaults.
+	CaseFilePhoenix casefile.PhoenixConfig
+
 	// Metrics is the process registry shared with the instrumentation wired in
 	// later waves. Nil constructs a fresh isolated registry so handler tests
 	// always see deterministic seeded families and never share counters.
@@ -122,6 +131,9 @@ type API struct {
 	switches  SwitchService
 	decisions DecisionService
 	reports   DailyReportRenderer
+
+	caseFilePDF     reports.PDFRenderer
+	caseFilePhoenix casefile.PhoenixConfig
 
 	signatureAuth     func(http.Handler) http.Handler
 	slackInteractions http.Handler
@@ -170,6 +182,9 @@ func New(opts Options) (*API, error) {
 	if opts.CaseFile == nil {
 		return nil, errors.New("api: case file reader is required")
 	}
+	if opts.CaseFilePDF == nil {
+		return nil, errors.New("api: case file PDF renderer is required")
+	}
 	if opts.Proposals == nil {
 		return nil, errors.New("api: proposal reader is required")
 	}
@@ -215,6 +230,9 @@ func New(opts Options) (*API, error) {
 		switches:  opts.Switches,
 		decisions: opts.Decisions,
 		reports:   opts.Reports,
+
+		caseFilePDF:     opts.CaseFilePDF,
+		caseFilePhoenix: opts.CaseFilePhoenix,
 
 		signatureAuth:     opts.SignatureAuth,
 		slackInteractions: opts.SlackInteractions,

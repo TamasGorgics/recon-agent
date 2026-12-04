@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case file 11111111-1111-4111-8111-111111111111</title>
+<style>
+:root { color-scheme: light; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+       margin: 0; padding: 32px; color: #1f2933; background: #ffffff; line-height: 1.45; }
+main { max-width: 960px; margin: 0 auto; }
+h1 { font-size: 24px; margin: 0 0 4px 0; }
+h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em;
+     margin: 28px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #d9e2ec; }
+p.meta { color: #52606d; margin: 2px 0; font-size: 13px; }
+p.empty { font-size: 13px; color: #52606d; font-style: italic; }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px;
+           font-size: 13px; margin: 0; }
+dl.facts dt { color: #52606d; }
+dl.facts dd { margin: 0; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e4e7eb;
+         vertical-align: top; overflow-wrap: anywhere; }
+th { background: #f5f7fa; font-weight: 600; }
+a { color: #0b6e99; }
+footer { margin-top: 32px; padding-top: 8px; border-top: 1px solid #d9e2ec;
+         color: #52606d; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Case file</h1>
+<p class="meta">Case 11111111-1111-4111-8111-111111111111</p>
+
+<section>
+<h2>Identity and status</h2>
+<dl class="facts">
+<dt>Status</dt><dd>resolved</dd>
+<dt>Priority</dt><dd>P3</dd>
+<dt>Value</dt><dd>-1250.00 USD</dd>
+<dt>Opened</dt><dd>2026-11-28T09:15:00Z</dd>
+<dt>Closed</dt><dd>2026-11-29T10:45:00Z</dd>
+<dt>References</dt><dd><span>22222222-2222-4222-8222-222222222222</span> </dd>
+</dl>
+</section>
+
+<section>
+<h2>Break and evidence</h2>
+
+<dl class="facts">
+<dt>Break</dt><dd>Amount mismatch</dd>
+<dt>Detected</dt><dd>2026-11-28T09:00:00Z</dd>
+<dt>Amount</dt><dd>-1250.00 USD</dd>
+<dt>Summary</dt><dd>Delta -1250.00 USD; status in_case</dd>
+</dl>
+
+
+<table>
+<thead><tr><th>Kind</th><th>Label</th><th>Source ref</th><th>Snippet</th></tr></thead>
+<tbody>
+<tr><td>ext</td><td>External record</td><td>ext:psp_x:[REDACTED-PAN]</td><td>psp_x:[REDACTED-PAN]</td></tr>
+<tr><td>ext</td><td>External record</td><td>ext:psp_x:ref-1</td><td>psp_x:ref-1</td></tr>
+<tr><td>ledger_txn</td><td>Ledger transaction</td><td>ledger_txn:88888888-8888-4888-8888-888888888888</td><td>88888888-8888-4888-8888-888888888888</td></tr>
+</tbody>
+</table>
+
+</section>
+
+<section>
+<h2>Trace summary</h2>
+
+<dl class="facts">
+<dt>Agent run</dt><dd>44444444-4444-4444-8444-444444444444</dd>
+<dt>Proposal</dt><dd>33333333-3333-4333-8333-333333333333</dd>
+<dt>Trace id</dt><dd>0123456789abcdef0123456789abcdef</dd>
+<dt>Audit trace id</dt><dd>fedcba9876543210fedcba9876543210</dd>
+<dt>Spans</dt><dd>1 agent run(s), 1 applied trace chain(s)</dd>
+<dt>Phoenix</dt><dd><a href="https://phoenix.example.test/projects/recon/traces/0123456789abcdef0123456789abcdef" rel="noopener noreferrer">Open trace in Phoenix</a></dd>
+</dl>
+
+</section>
+
+<section>
+<h2>Proposal</h2>
+
+<dl class="facts">
+<dt>Type</dt><dd>adjustment</dd>
+<dt>Status</dt><dd>applied</dd>
+<dt>Risk tier</dt><dd>T1</dd>
+<dt>Rationale</dt><dd>[REDACTED-MEMO]
+Rationale: amount mismatch confirmed &lt;script&gt;alert(1)&lt;/script&gt;</dd>
+</dl>
+
+</section>
+
+<section>
+<h2>Verifier</h2>
+
+<dl class="facts">
+<dt>Verdict</dt><dd>passed</dd>
+<dt>Notes</dt><dd>amount_mismatch &lt;script&gt;alert(2)&lt;/script&gt; [REDACTED-PAN]</dd>
+</dl>
+
+</section>
+
+<section>
+<h2>Policy decision</h2>
+
+<dl class="facts">
+<dt>Decision</dt><dd>T1</dd>
+<dt>Rule</dt><dd>default_single_approval</dd>
+<dt>Config version</dt><dd>abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789</dd>
+<dt>Reasons</dt><dd>default_single_approval, [REDACTED-PAN]</dd>
+</dl>
+
+</section>
+
+<section>
+<h2>Approvers and decisions</h2>
+
+<table>
+<thead><tr><th>Approver</th><th>Role</th><th>Decision</th><th>Channel</th><th>Decided</th></tr></thead>
+<tbody>
+<tr><td>Dana &lt;script&gt;alert(3)&lt;/script&gt; Reviewer</td><td>[REDACTED-MEMO]</td><td>approved</td><td>slack</td><td>2026-11-29T10:40:00Z</td></tr>
+</tbody>
+</table>
+
+</section>
+
+<section>
+<h2>Outcome and resolution</h2>
+
+<dl class="facts">
+<dt>Status</dt><dd>resolved</dd>
+<dt>Resolution</dt><dd>adjustment_applied</dd>
+<dt>Note</dt><dd>[REDACTED-MEMO]</dd>
+<dt>Error</dt><dd>apply failed for card [REDACTED-PAN]</dd>
+</dl>
+
+</section>
+
+<footer>Generated at 2026-11-29T12:00:00Z · case 11111111-1111-4111-8111-111111111111</footer>
+</main>
+</body>
+</html>
