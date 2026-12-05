@@ -58,6 +58,9 @@ const (
 	RouteCase              = "/v1/cases/{id}"
 	RouteCaseFile          = "/v1/cases/{id}/file"
 	RouteDailyReport       = "/v1/reports/daily"
+	RoutePeriods           = "/v1/periods"
+	RoutePeriodClose       = "/v1/periods/{id}/close"
+	RoutePeriodReopen      = "/v1/periods/{id}/reopen"
 	RouteProposals         = "/v1/proposals"
 	RouteProposalDecision  = "/v1/proposals/{id}/decision"
 	RouteSlackInteractions = "/v1/slack/interactions"
@@ -77,6 +80,9 @@ func (a *API) routeTable() []Route {
 		{Method: http.MethodGet, Pattern: RouteCase, Auth: AuthAPIKey, Role: config.RoleViewer, Handler: a.handleCaseFile},
 		{Method: http.MethodGet, Pattern: RouteCaseFile, Auth: AuthAPIKey, Role: config.RoleViewer, Handler: a.handleCaseFileReport},
 		{Method: http.MethodGet, Pattern: RouteDailyReport, Auth: AuthAPIKey, Role: config.RoleViewer, Handler: a.handleDailyReport},
+		{Method: http.MethodGet, Pattern: RoutePeriods, Auth: AuthAPIKey, Role: config.RoleViewer, Handler: a.handleListPeriods},
+		{Method: http.MethodPost, Pattern: RoutePeriodClose, Auth: AuthAPIKey, Role: config.RoleAdmin, Handler: a.handleClosePeriod},
+		{Method: http.MethodPost, Pattern: RoutePeriodReopen, Auth: AuthAPIKey, Role: config.RoleAdmin, Handler: a.handleReopenPeriod},
 		{Method: http.MethodGet, Pattern: RouteProposals, Auth: AuthAPIKey, Role: config.RoleViewer, Handler: a.handleListProposals},
 		{Method: http.MethodPost, Pattern: RouteProposalDecision, Auth: AuthAPIKey, Role: config.RoleApprover, Handler: a.handleProposalDecision},
 		{Method: http.MethodPost, Pattern: RouteSlackInteractions, Auth: AuthSignature, Handler: a.handleSlackInteraction},

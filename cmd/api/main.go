@@ -1,5 +1,5 @@
 // Command api runs the reconciliation HTTP API. It opens only the recon_app
-// role pool, serves the twelve documented routes, and shuts down gracefully on
+// role pool, serves the fifteen documented routes, and shuts down gracefully on
 // SIGINT/SIGTERM. The daily-report and case-file PDF paths require a local
 // Chrome/Chromium; HTML is independent of it.
 package main
@@ -33,6 +33,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/limits"
 	"github.com/TamasGorgics/recon-agent/internal/match"
 	"github.com/TamasGorgics/recon-agent/internal/metrics"
+	"github.com/TamasGorgics/recon-agent/internal/periods"
 	"github.com/TamasGorgics/recon-agent/internal/policy"
 	"github.com/TamasGorgics/recon-agent/internal/policy/verify"
 	"github.com/TamasGorgics/recon-agent/internal/reports"
@@ -264,6 +265,9 @@ func serveAPI(ctx context.Context, cfg config.Config, logger *slog.Logger, telem
 	if err != nil {
 		return fmt.Errorf("build report service: %w", err)
 	}
+	// Period close/reopen and the period list use the app-role pool; the
+	// service owns its transactions and takes the shared period advisory lock.
+	periodService := periods.NewService(app.Pool, clk, cfg.Ledger)
 	handler, err := api.New(api.Options{
 		Config:     cfg.API,
 		Keys:       cfg.API.Keys,
@@ -283,6 +287,7 @@ func serveAPI(ctx context.Context, cfg config.Config, logger *slog.Logger, telem
 		Switches:        api.NewSwitchWriter(app.Pool, clk),
 		Decisions:       approvalService,
 		Reports:         reportService,
+		Periods:         periodService,
 		Metrics:         processMetrics,
 
 		SignatureAuth:     signatureVerifier.Middleware,

@@ -33,8 +33,8 @@ func TestM506IntegrityRunsMigration(t *testing.T) {
 	ctx := context.Background()
 	d := testdb.New(t)
 
-	if version := m506GooseVersion(t, d); version != m506MigrationVersion {
-		t.Fatalf("goose version = %d, want %d", version, m506MigrationVersion)
+	if version := m506GooseVersion(t, d); version != latestMigrationVersion {
+		t.Fatalf("goose version = %d, want %d", version, latestMigrationVersion)
 	}
 
 	wantColumns := map[string]m4ColumnSpec{
@@ -120,8 +120,8 @@ func TestM506IntegrityRunsMigration(t *testing.T) {
 	if err := goose.UpContext(ctx, sqlDB, "."); err != nil {
 		t.Fatalf("second goose up: %v", err)
 	}
-	if version := m506GooseVersion(t, d); version != m506MigrationVersion {
-		t.Fatalf("version after second up = %d, want %d", version, m506MigrationVersion)
+	if version := m506GooseVersion(t, d); version != latestMigrationVersion {
+		t.Fatalf("version after second up = %d, want %d", version, latestMigrationVersion)
 	}
 	var applied int
 	if err := d.Pool.QueryRow(ctx,
@@ -333,8 +333,10 @@ func TestM506IntegrityRunsDown(t *testing.T) {
 	d := testdb.New(t)
 	sqlDB := m506OpenGoose(t, d)
 
-	if err := goose.DownContext(ctx, sqlDB, "."); err != nil {
-		t.Fatalf("apply M5-06 Down: %v", err)
+	// Later migrations must be unwound first so this test exercises M5-06's
+	// own Down rather than the newest migration's.
+	if err := goose.DownToContext(ctx, sqlDB, ".", m506PreviousVersion); err != nil {
+		t.Fatalf("unwind migrations newer than M5-06: %v", err)
 	}
 	if version := m506GooseVersion(t, d); version != m506PreviousVersion {
 		t.Fatalf("version after Down = %d, want %d", version, m506PreviousVersion)
@@ -360,8 +362,8 @@ func TestM506IntegrityRunsDown(t *testing.T) {
 	if err := goose.UpContext(ctx, sqlDB, "."); err != nil {
 		t.Fatalf("re-apply M5-06 Up: %v", err)
 	}
-	if version := m506GooseVersion(t, d); version != m506MigrationVersion {
-		t.Fatalf("version after re-Up = %d, want %d", version, m506MigrationVersion)
+	if version := m506GooseVersion(t, d); version != latestMigrationVersion {
+		t.Fatalf("version after re-Up = %d, want %d", version, latestMigrationVersion)
 	}
 	if err := d.Pool.QueryRow(ctx,
 		`SELECT to_regclass('public.integrity_runs') IS NOT NULL`).Scan(&exists); err != nil {

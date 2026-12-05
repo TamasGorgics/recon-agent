@@ -92,6 +92,7 @@ type Options struct {
 	Switches   SwitchService
 	Decisions  DecisionService
 	Reports    DailyReportRenderer
+	Periods    PeriodService
 
 	// CaseFilePDF converts the rendered case-file HTML into PDF through the
 	// shared reports renderer (ChromePDF in production). The same HTML feeds
@@ -131,6 +132,7 @@ type API struct {
 	switches  SwitchService
 	decisions DecisionService
 	reports   DailyReportRenderer
+	periods   PeriodService
 
 	caseFilePDF     reports.PDFRenderer
 	caseFilePhoenix casefile.PhoenixConfig
@@ -197,6 +199,9 @@ func New(opts Options) (*API, error) {
 	if opts.Reports == nil {
 		return nil, errors.New("api: daily report renderer is required")
 	}
+	if opts.Periods == nil {
+		return nil, errors.New("api: period service is required")
+	}
 
 	logger := opts.Logger
 	if logger == nil {
@@ -230,6 +235,7 @@ func New(opts Options) (*API, error) {
 		switches:  opts.Switches,
 		decisions: opts.Decisions,
 		reports:   opts.Reports,
+		periods:   opts.Periods,
 
 		caseFilePDF:     opts.CaseFilePDF,
 		caseFilePhoenix: opts.CaseFilePhoenix,

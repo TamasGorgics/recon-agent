@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -47,6 +48,89 @@ func TestLedgerConfigMembership(t *testing.T) {
 	}
 	if cfg.IsCustomerFunds("clearing_usd") {
 		t.Error("customer-funds list matched an unrelated account")
+	}
+}
+
+// covers: FIN-56, FIN-57
+func TestPeriodCloseSuspenseAccountsDefault(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if got, want := cfg.Ledger.PeriodCloseSuspenseAccounts, []string{"suspense"}; !slices.Equal(got, want) {
+		t.Fatalf("default period-close suspense accounts = %v, want %v", got, want)
+	}
+
+	// The default is a fresh slice; mutating one config must not change the
+	// package default or a later config.
+	cfg.Ledger.PeriodCloseSuspenseAccounts[0] = "mutated"
+	if DefaultPeriodCloseSuspenseAccounts[0] == "mutated" {
+		t.Fatal("DefaultLedgerConfig shares its backing array with DefaultPeriodCloseSuspenseAccounts")
+	}
+	next := DefaultLedgerConfig()
+	if got := next.PeriodCloseSuspenseAccounts[0]; got != "suspense" {
+		t.Fatalf("next default suspense account = %q, want suspense", got)
+	}
+
+	// The new list does not affect customer-funds membership.
+	if cfg.Ledger.IsCustomerFunds("suspense") {
+		t.Error("period-close suspense accounts made suspense a customer-funds account")
+	}
+}
+
+// covers: FIN-56, FIN-57
+func TestPeriodCloseSuspenseAccountsYAMLOverrideAndTrim(t *testing.T) {
+	clearEnv(t)
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	body := "ledger:\n" +
+		"  period_close_suspense_accounts: [\" suspense \", \"\", \"   \", \"suspense_eur\"]\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	cfg, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("LoadFile: %v", err)
+	}
+	if got, want := cfg.Ledger.PeriodCloseSuspenseAccounts, []string{"suspense", "suspense_eur"}; !slices.Equal(got, want) {
+		t.Fatalf("period-close suspense accounts = %v, want %v", got, want)
+	}
+}
+
+// covers: FIN-56, FIN-57
+func TestPeriodCloseSuspenseAccountsEmptyDisables(t *testing.T) {
+	clearEnv(t)
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("ledger:\n  period_close_suspense_accounts: []\n"), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	cfg, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("LoadFile: %v", err)
+	}
+	if got := cfg.Ledger.PeriodCloseSuspenseAccounts; len(got) != 0 {
+		t.Fatalf("period-close suspense accounts = %v, want an explicitly empty list", got)
+	}
+}
+
+// covers: FIN-56, FIN-57
+func TestLedgerConfigNormalizedLeavesOtherListsAlone(t *testing.T) {
+	cfg := LedgerConfig{
+		AdjustmentAccounts:          []string{" fees_expense ", ""},
+		CustomerFundsAccounts:       []string{" customer_funds_usd "},
+		PeriodCloseSuspenseAccounts: []string{" suspense ", "\t", "suspense_eur"},
+	}
+	got := cfg.Normalized()
+	if want := []string{"suspense", "suspense_eur"}; !slices.Equal(got.PeriodCloseSuspenseAccounts, want) {
+		t.Fatalf("normalized suspense accounts = %v, want %v", got.PeriodCloseSuspenseAccounts, want)
+	}
+	if !slices.Equal(got.AdjustmentAccounts, cfg.AdjustmentAccounts) {
+		t.Errorf("Normalized changed adjustment accounts: %v", got.AdjustmentAccounts)
+	}
+	if !slices.Equal(got.CustomerFundsAccounts, cfg.CustomerFundsAccounts) {
+		t.Errorf("Normalized changed customer-funds accounts: %v", got.CustomerFundsAccounts)
 	}
 }
 

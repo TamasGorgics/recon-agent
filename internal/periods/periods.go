@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // ErrNoOpenPeriod means there is no open period to post into. It is returned
@@ -33,8 +34,12 @@ var ErrNoOpenPeriod = errors.New("periods: no open period")
 var ErrInvalidDate = errors.New("periods: invalid date")
 
 // Queryer is the subset of pgx used by Resolve; *pgxpool.Pool and pgx.Tx both
-// satisfy it.
+// satisfy it. Exec is used for the transaction-scoped period advisory lock.
+// Production callers must pass their transaction (ledger.Post does) so the
+// lock spans the posting; a pool call releases the lock at the end of the
+// implicit statement transaction and is safe only for reads.
 type Queryer interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
@@ -60,6 +65,12 @@ func Resolve(ctx context.Context, q Queryer, valueDate, today time.Time) (Select
 	}
 	if today.IsZero() {
 		return Selection{}, fmt.Errorf("%w: today is zero", ErrInvalidDate)
+	}
+	// Serialize with close/reopen before the first period read. The lock is
+	// transaction-scoped, so ledger.Post passes its transaction and a close
+	// cannot flip the selected period between this read and the entry insert.
+	if err := acquirePeriodLock(ctx, q); err != nil {
+		return Selection{}, err
 	}
 	value := dateOnly(valueDate)
 

@@ -145,6 +145,7 @@ func LoadFile(path string) (Config, error) {
 	if err := applyEnv(&cfg); err != nil {
 		return Config{}, err
 	}
+	cfg.Ledger = cfg.Ledger.Normalized()
 	cfg.LLM = normalizeLLMConfig(cfg.LLM)
 	cfg.Agent = normalizeAgentConfig(cfg.Agent, cfg.LLM.Model)
 	cfg.Worker = normalizeWorkerConfig(cfg.Worker)
