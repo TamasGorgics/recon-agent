@@ -1,5 +1,7 @@
 package config
 
+import "strings"
+
 // LedgerConfig holds the account policy used by the ledger service (FIN-13).
 //
 // AdjustmentAccounts lists the account codes an adjustment transaction may
@@ -11,9 +13,15 @@ package config
 // CustomerFundsAccounts lists account codes that require tier T2 approval. The
 // ledger service returns ErrCustomerFundsT2 for any transaction touching one;
 // the policy engine (M4) is responsible for the approval decision.
+//
+// PeriodCloseSuspenseAccounts lists the account codes that count as suspense
+// coverage when closing a period (FIN-57). It is deliberately narrower than
+// AdjustmentAccounts: fee, FX, and rounding accounts must never stand in for
+// suspense. An explicit empty list disables suspense coverage.
 type LedgerConfig struct {
-	AdjustmentAccounts    []string `yaml:"adjustment_accounts"`
-	CustomerFundsAccounts []string `yaml:"customer_funds_accounts"`
+	AdjustmentAccounts          []string `yaml:"adjustment_accounts"`
+	CustomerFundsAccounts       []string `yaml:"customer_funds_accounts"`
+	PeriodCloseSuspenseAccounts []string `yaml:"period_close_suspense_accounts"`
 }
 
 // DefaultAdjustmentAccounts is the account-code allowlist used when the YAML
@@ -26,12 +34,43 @@ var DefaultAdjustmentAccounts = []string{
 	"suspense",
 }
 
-// DefaultLedgerConfig returns the ledger policy defaults. It returns a fresh
-// slice so callers cannot mutate the package default.
+// DefaultPeriodCloseSuspenseAccounts is the suspense account-code list used
+// when the YAML configuration does not override
+// ledger.period_close_suspense_accounts. The default matches the suspense
+// account class FIN-13 names, not the whole adjustment allowlist.
+var DefaultPeriodCloseSuspenseAccounts = []string{"suspense"}
+
+// DefaultLedgerConfig returns the ledger policy defaults. It returns fresh
+// slices so callers cannot mutate the package defaults.
 func DefaultLedgerConfig() LedgerConfig {
 	return LedgerConfig{
-		AdjustmentAccounts: append([]string(nil), DefaultAdjustmentAccounts...),
+		AdjustmentAccounts:          append([]string(nil), DefaultAdjustmentAccounts...),
+		PeriodCloseSuspenseAccounts: append([]string(nil), DefaultPeriodCloseSuspenseAccounts...),
 	}
+}
+
+// Normalized trims whitespace from the period-close suspense account codes and
+// drops blank entries. An explicitly empty list stays empty (suspense coverage
+// disabled), and the adjustment/customer-funds lists are left untouched so
+// their existing exact-match behavior does not change.
+func (c LedgerConfig) Normalized() LedgerConfig {
+	c.PeriodCloseSuspenseAccounts = normalizeAccountCodes(c.PeriodCloseSuspenseAccounts)
+	return c
+}
+
+func normalizeAccountCodes(codes []string) []string {
+	if codes == nil {
+		return nil
+	}
+	normalized := make([]string, 0, len(codes))
+	for _, code := range codes {
+		code = strings.TrimSpace(code)
+		if code == "" {
+			continue
+		}
+		normalized = append(normalized, code)
+	}
+	return normalized
 }
 
 // AllowsAdjustment reports whether an adjustment transaction may target the

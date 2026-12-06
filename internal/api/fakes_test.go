@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/config"
 	"github.com/TamasGorgics/recon-agent/internal/ingest"
 	"github.com/TamasGorgics/recon-agent/internal/match"
+	"github.com/TamasGorgics/recon-agent/internal/periods"
 	"github.com/TamasGorgics/recon-agent/internal/reports"
 	"github.com/TamasGorgics/recon-agent/internal/telemetry"
 )
@@ -179,6 +181,59 @@ func (f *fakeDailyReports) RenderPDF(_ context.Context, businessDate reports.Dat
 	return f.pdfBody, nil
 }
 
+type fakePeriods struct {
+	summaries []periods.PeriodSummary
+	report    periods.Report
+	listErr   error
+	closeErr  error
+	reopenErr error
+
+	listCalls int
+	listLimit int
+
+	closeCalls int
+	closeID    string
+	closeActor periods.Actor
+
+	reopenCalls  int
+	reopenID     string
+	reopenActor  periods.Actor
+	reopenReason string
+}
+
+func (f *fakePeriods) List(_ context.Context, limit int) ([]periods.PeriodSummary, error) {
+	f.listCalls++
+	f.listLimit = limit
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+	return f.summaries, nil
+}
+
+func (f *fakePeriods) Close(_ context.Context, periodID string, actor periods.Actor) (periods.Report, error) {
+	f.closeCalls++
+	f.closeID = periodID
+	f.closeActor = actor
+	if f.closeErr != nil {
+		return periods.Report{}, f.closeErr
+	}
+	return f.report, nil
+}
+
+func (f *fakePeriods) Reopen(_ context.Context, periodID string, actor periods.Actor, reason string) (periods.Report, error) {
+	f.reopenCalls++
+	f.reopenID = periodID
+	f.reopenActor = actor
+	f.reopenReason = reason
+	if f.reopenErr != nil {
+		return periods.Report{}, f.reopenErr
+	}
+	if strings.TrimSpace(reason) == "" {
+		return periods.Report{}, periods.ErrInvalidReason
+	}
+	return f.report, nil
+}
+
 type harness struct {
 	api         *API
 	ingest      *fakeIngest
@@ -191,6 +246,7 @@ type harness struct {
 	switches    *fakeSwitches
 	decisions   *fakeDecisions
 	reports     *fakeDailyReports
+	periods     *fakePeriods
 	logs        *bytes.Buffer
 }
 
@@ -216,6 +272,7 @@ func newHarness(t *testing.T, mutate func(*Options)) *harness {
 	h.switches, _ = opts.Switches.(*fakeSwitches)
 	h.decisions, _ = opts.Decisions.(*fakeDecisions)
 	h.reports, _ = opts.Reports.(*fakeDailyReports)
+	h.periods, _ = opts.Periods.(*fakePeriods)
 	return h
 }
 
@@ -242,6 +299,7 @@ func defaultTestOptions(logs *bytes.Buffer) Options {
 			htmlBody: []byte("<!DOCTYPE html><html><body>daily report</body></html>"),
 			pdfBody:  []byte("%PDF-1.7 test fixture"),
 		},
+		Periods: &fakePeriods{},
 		// The signature route is wired with a deterministic test stub: only
 		// the explicit header reaches the handler, so route-auth tests can
 		// prove an API key or no credentials never authenticate it.

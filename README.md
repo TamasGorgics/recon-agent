@@ -39,3 +39,26 @@ GET /v1/cases/{id}/file?format=html|pdf
 Requires a viewer Bearer API key. HTML is the default and is served inline; PDF is an attachment and needs Chrome (`CHROME_PATH`). Slack approval messages link to the same endpoint. PANs and memo text are redacted before rendering.
 
 Full behaviour, redaction, and limitations: [`docs/case-file.md`](docs/case-file.md).
+
+## Period close
+
+Close a period once every scope ties out or its remaining difference is covered by an open case or the suspense account, the integrity run passes, and no targeting proposal is outstanding. Postings into a closed period are rejected by a database trigger; late adjustments post to the current open period with `adjusts_period_id`. Reopen is an admin action with a reason, and it is audited.
+
+**CLI**
+
+```
+recon periods list
+recon periods report --id <period-id> --format csv|pdf
+```
+
+**API**
+
+```
+GET  /v1/periods
+POST /v1/periods/{id}/close
+POST /v1/periods/{id}/reopen
+```
+
+Listing needs a viewer key; close and reopen need admin. A refused close is `409 period_close_blocked` with the blockers under `error.blockers`; a not-yet-ended or already-closed period returns `period_not_ended` or `period_not_open`.
+
+Coverage definitions, report contents, and known limitations: [`docs/period-close.md`](docs/period-close.md).

@@ -38,8 +38,8 @@ func TestM502ToolResultCanonicalHashMigration(t *testing.T) {
 	if err := goose.SetDialect("postgres"); err != nil {
 		t.Fatalf("goose dialect: %v", err)
 	}
-	if version := gooseVersion(t, sqlDB); version != m506MigrationVersion {
-		t.Fatalf("goose version = %d, want %d", version, m506MigrationVersion)
+	if version := gooseVersion(t, sqlDB); version != latestMigrationVersion {
+		t.Fatalf("goose version = %d, want %d", version, latestMigrationVersion)
 	}
 	m502RequireColumn(t, d, "text", "YES")
 

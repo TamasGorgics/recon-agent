@@ -1,0 +1,8 @@
+section,scope_id,currency,as_of_date,ledger_balance_minor,ledger_only_minor,statement_closing_minor,external_only_minor,unexplained_minor,case_coverage_minor,suspense_coverage_minor,coverage_status,break_id,side,delta_minor,case_id,case_status,integrity_run_id,integrity_status,integrity_run_date,history_seq,history_action,history_actor,history_at,history_reason
+scope,aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa,USD,2026-05-31,100000,250,99250,0,1000,1500,0,covered,,,,,,,,,,,,,
+scope,bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb,EUR,2026-05-31,50000,0,50000,0,0,0,0,tied_out,,,,,,,,,,,,,
+open_item,aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa,USD,,,,,,,,,,cccccccc-cccc-4ccc-8ccc-cccccccccccc,amount_mismatch,-1000,dddddddd-dddd-4ddd-8ddd-dddddddddddd,escalated,,,,,,,,
+open_item,bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb,EUR,,,,,,,,,,eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee,duplicate,100,,,,,,,,,,
+integrity,,,,,,,,,,,,,,,,,ffffffff-ffff-4fff-8fff-ffffffffffff,passed,2026-05-31,,,,,
+history,,,,,,,,,,,,,,,,,,,,1,period.close,human:user-1,2026-06-01T10:00:00Z,
+history,,,,,,,,,,,,,,,,,,,,2,period.reopen,human:user-2,2026-06-02T09:30:00Z,"reopened ""rounding"", then fixed"

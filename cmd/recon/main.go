@@ -47,6 +47,11 @@ Commands:
                    exit: 0 unmatched, 2 usage/validation, 1 conflict/error
   migrate up       apply all pending migrations
   migrate status   print the current schema version and pending migrations
+  periods list     list recent periods with a bounded tie-out summary
+                   usage: recon periods list [--limit N]
+  periods report   render the live close report for one period
+                   usage: recon periods report --id <uuid> --format csv|pdf [--out PATH]
+                   exit: 0 success, 2 usage/validation, 1 operational error
   replay           replay one recorded agent run without touching live data
                    usage: recon replay --run <uuid> (--exact | --rerun)
                           [--model <id>] [--prompt <v>] [--live] [--json]
@@ -103,6 +108,8 @@ func runTo(ctx context.Context, args []string, out io.Writer) error {
 		return runMatch(ctx, args[1:])
 	case "migrate":
 		return runMigrate(ctx, args[1:])
+	case "periods":
+		return runPeriods(ctx, args[1:])
 	case "replay":
 		return runReplay(ctx, args[1:])
 	case "report":

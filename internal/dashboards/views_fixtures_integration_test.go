@@ -608,14 +608,18 @@ func seedDashboardFixture(t *testing.T, d *testdb.DB) *dashboardFixture {
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
 	f := &dashboardFixture{
-		anchor:    time.Now().UTC().Truncate(time.Microsecond),
 		breaks:    make(map[string]string),
 		cases:     make(map[string]string),
 		proposals: make(map[string]string),
 	}
-	if err := tx.QueryRow(ctx, `SELECT (now() AT TIME ZONE 'UTC')::date`).Scan(&f.today); err != nil {
-		t.Fatalf("read database UTC date: %v", err)
+	// Anchor fixture timestamps to the database clock, not the host clock: the
+	// dashboard views compute pending_seconds with the database's now(), so
+	// host/container clock skew would otherwise make fixture rows appear in
+	// the future and clamp pending_seconds to 0.
+	if err := tx.QueryRow(ctx, `SELECT now(), (now() AT TIME ZONE 'UTC')::date`).Scan(&f.anchor, &f.today); err != nil {
+		t.Fatalf("read database clock and UTC date: %v", err)
 	}
+	f.anchor = f.anchor.UTC().Truncate(time.Microsecond)
 	f.today = f.today.UTC()
 
 	clearingUSD := insertAccount(t, ctx, tx, "dash_clearing_usd", "asset", "USD")

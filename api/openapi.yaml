@@ -14,6 +14,7 @@ tags:
   - name: reconcile
   - name: cases
   - name: reports
+  - name: periods
   - name: proposals
   - name: approvals
   - name: admin
@@ -303,6 +304,129 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalError"
+  /v1/periods:
+    get:
+      tags: [periods]
+      operationId: listPeriods
+      summary: List accounting periods and their bounded tie-out summary
+      description: |
+        Periods are ordered by start_date DESC (id DESC for a tie). limit is
+        bounded to 1-200 with a default of 50. tie_out_summary is a bounded
+        per-scope view of the latest statement at or before the period end and
+        its unexplained difference; it is not a substitute for the period-close
+        report. The call is read-only and requires the viewer role.
+      security:
+        - bearerAuth: []
+      x-required-role: viewer
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Periods, newest start date first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeriodList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/periods/{id}/close:
+    post:
+      tags: [periods]
+      operationId: closePeriod
+      summary: Close one accounting period
+      description: |
+        Runs every FIN-57 check in one transaction and closes the period only
+        when all pass. The body is empty: the authenticated API key is the
+        human actor. A refused close returns 409 period_close_blocked with an
+        ordered blockers array inside error; a period that failed earlier
+        gates returns period_not_open or period_not_ended instead. Closing is
+        admin-only and always audited (`period.close`).
+      security:
+        - bearerAuth: []
+      x-required-role: admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The live period-close report after the committed close.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/periods/{id}/reopen:
+    post:
+      tags: [periods]
+      operationId: reopenPeriod
+      summary: Reopen one closed accounting period
+      description: |
+        Reopening requires the admin role and a non-blank reason, which is
+        trimmed and stored in the `period.reopen` audit event. A period that is
+        already open returns period_not_closed. A later closed period blocks
+        the request with 409 period_close_blocked and a later_period_closed
+        blocker. Reopen does not rerun the close checks; the returned report is
+        live and includes the audit history.
+      security:
+        - bearerAuth: []
+      x-required-role: admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PeriodReopenRequest"
+      responses:
+        "200":
+          description: The live period report after the committed reopen.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /v1/proposals:
     get:
       tags: [proposals]
@@ -550,7 +674,9 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     Conflict:
-      description: The proposal is not pending, has expired, or conflicts with an existing decision.
+      description: |
+        The resource state does not permit the requested transition. Period
+        close/reopen conflicts carry an optional blockers array inside error.
       content:
         application/json:
           schema:
@@ -601,8 +727,21 @@ components:
                 - payload_too_large
                 - unsupported_media_type
                 - internal_error
+                - period_not_found
+                - period_not_open
+                - period_not_ended
+                - period_close_blocked
+                - period_not_closed
+                - invalid_reason
             message:
               type: string
+            blockers:
+              type: array
+              description: |
+                Present only on 409 period_close_blocked; ordered by the frozen
+                close-check order.
+              items:
+                $ref: "#/components/schemas/PeriodBlocker"
         request_id:
           type: string
     Health:
@@ -698,6 +837,247 @@ components:
           type: object
           additionalProperties:
             type: integer
+    PeriodList:
+      type: object
+      required: [periods]
+      properties:
+        periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/PeriodSummary"
+    PeriodSummary:
+      type: object
+      required: [id, start_date, end_date, status, closed_at, closed_by, tie_out_summary]
+      properties:
+        id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [open, closed]
+        closed_at:
+          type: [string, "null"]
+          format: date-time
+        closed_by:
+          type: [string, "null"]
+        tie_out_summary:
+          type: array
+          description: |
+            Bounded per-scope summary for the latest statement at or before the
+            period end. Scopes without a statement are omitted.
+          items:
+            $ref: "#/components/schemas/TieOutScopeSummary"
+    TieOutScopeSummary:
+      type: object
+      required: [scope_id, currency, as_of_date, unexplained_minor]
+      properties:
+        scope_id:
+          type: string
+          format: uuid
+        currency:
+          type: string
+        as_of_date:
+          type: string
+          format: date
+        unexplained_minor:
+          type: integer
+          format: int64
+    PeriodReopenRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          description: |
+            Required operator reason. Leading and trailing whitespace is
+            trimmed; an empty value is 400 invalid_reason.
+    Report:
+      type: object
+      description: |
+        The period-close report returned by close and reopen. Money is integer
+        minor units, dates are ISO-8601, and every repeated collection is
+        always an array. Reports recompute live; there is no snapshot.
+      required: [period, generated_at, scopes, open_items, history, integrity]
+      properties:
+        period:
+          $ref: "#/components/schemas/ReportPeriod"
+        generated_at:
+          type: string
+          format: date-time
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportScope"
+        open_items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportOpenItem"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportHistory"
+        integrity:
+          $ref: "#/components/schemas/ReportIntegrity"
+    ReportPeriod:
+      type: object
+      required: [id, start_date, end_date, status, closed_at, closed_by]
+      properties:
+        id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [open, closed]
+        closed_at:
+          type: [string, "null"]
+          format: date-time
+        closed_by:
+          type: [string, "null"]
+    ReportScope:
+      type: object
+      required:
+        - scope_id
+        - currency
+        - as_of_date
+        - ledger_balance_minor
+        - ledger_only_minor
+        - statement_closing_minor
+        - external_only_minor
+        - unexplained_minor
+        - case_coverage_minor
+        - suspense_coverage_minor
+        - coverage_status
+      properties:
+        scope_id:
+          type: string
+          format: uuid
+        currency:
+          type: string
+        as_of_date:
+          type: string
+          format: date
+        ledger_balance_minor:
+          type: integer
+          format: int64
+        ledger_only_minor:
+          type: integer
+          format: int64
+        statement_closing_minor:
+          type: integer
+          format: int64
+        external_only_minor:
+          type: integer
+          format: int64
+        unexplained_minor:
+          type: integer
+          format: int64
+        case_coverage_minor:
+          type: integer
+          format: int64
+        suspense_coverage_minor:
+          type: integer
+          format: int64
+        coverage_status:
+          type: string
+          enum: [tied_out, covered, uncovered]
+    ReportOpenItem:
+      type: object
+      required: [break_id, scope_id, side, delta_minor, currency, case_id, case_status]
+      properties:
+        break_id:
+          type: string
+          format: uuid
+        scope_id:
+          type: string
+          format: uuid
+        side:
+          type: string
+        delta_minor:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        case_id:
+          type: string
+          description: Empty when the break has no owning case.
+        case_status:
+          type: string
+          description: Empty when the break has no owning case.
+    ReportHistory:
+      type: object
+      required: [seq, action, actor_type, actor_id, at, reason]
+      properties:
+        seq:
+          type: integer
+          format: int64
+        action:
+          type: string
+          enum: [period.close, period.reopen]
+        actor_type:
+          type: string
+        actor_id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          description: Reopen reason; empty for period.close.
+    ReportIntegrity:
+      type: object
+      description: The selected integrity run; every field is empty when none exists.
+      required: [run_id, status, run_date]
+      properties:
+        run_id:
+          type: string
+        status:
+          type: string
+        run_date:
+          type: string
+          format: date
+    PeriodBlocker:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - period_not_ended
+            - tie_out_missing
+            - tie_out_unexplained
+            - case_not_covering
+            - suspense_not_covering
+            - integrity_missing
+            - integrity_failed
+            - integrity_stale
+            - proposal_active
+            - later_period_closed
+        scope_id:
+          type: string
+          format: uuid
+          description: Present for scope-level blockers.
+        currency:
+          type: string
+          description: Present for scope-level blockers.
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+          description: Bounded evidence for the blocker.
     CaseSummary:
       type: object
       required: [id, priority, value_minor, currency, status, version, attempts, created_at, break_ids]

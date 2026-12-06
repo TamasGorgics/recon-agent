@@ -15,6 +15,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/agent/proposal"
 	"github.com/TamasGorgics/recon-agent/internal/ledger"
 	"github.com/TamasGorgics/recon-agent/internal/money"
+	"github.com/TamasGorgics/recon-agent/internal/valuedate"
 )
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -55,17 +56,11 @@ func decodePayloadLines(raw []byte) ([]payloadLine, error) {
 	return payload.Lines, nil
 }
 
-// decodeEvidence reads the stored evidence JSON array. It is deliberately
-// strict: the column is written only by the proposal tools.
+// decodeEvidence reads the stored evidence JSON array through the shared
+// value-date helper. It is deliberately strict: the column is written only by
+// the proposal tools.
 func decodeEvidence(raw []byte) ([]string, error) {
-	var evidence []string
-	if err := json.Unmarshal(raw, &evidence); err != nil {
-		return nil, fmt.Errorf("decode proposal evidence: %w", err)
-	}
-	if evidence == nil {
-		evidence = []string{}
-	}
-	return evidence, nil
+	return valuedate.DecodeEvidence(raw)
 }
 
 // resolvedAccount is the apply-relevant account projection.

@@ -26,6 +26,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/internal/config"
 	"github.com/TamasGorgics/recon-agent/internal/db"
 	"github.com/TamasGorgics/recon-agent/internal/limits"
+	"github.com/TamasGorgics/recon-agent/internal/periods"
 	"github.com/TamasGorgics/recon-agent/internal/policy"
 	"github.com/TamasGorgics/recon-agent/internal/policy/verify"
 	"github.com/TamasGorgics/recon-agent/internal/reports"
@@ -163,6 +164,7 @@ func newAPIFixture(t *testing.T) *apiFixture {
 	if err != nil {
 		t.Fatalf("build report service: %v", err)
 	}
+	periodService := periods.NewService(app.Pool, clk, config.DefaultLedgerConfig())
 
 	a, err := New(Options{
 		Config:     config.DefaultAPIConfig(),
@@ -182,6 +184,7 @@ func newAPIFixture(t *testing.T) *apiFixture {
 		Switches:    switchWriter,
 		Decisions:   approvalService,
 		Reports:     reportService,
+		Periods:     periodService,
 
 		SignatureAuth:     verifier.Middleware,
 		SlackInteractions: interactions,

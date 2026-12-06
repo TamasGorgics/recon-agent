@@ -70,14 +70,21 @@ func (a *API) writeError(w http.ResponseWriter, r *http.Request, status int, cod
 	if a.metrics != nil && status >= http.StatusInternalServerError {
 		a.metrics.ObserveError("api", apiErrorMetricCode(status))
 	}
-	requestID := RequestIDFromContext(r.Context())
-	if requestID == "" {
-		requestID = w.Header().Get("X-Request-ID")
-	}
+	requestID := requestIDFor(w, r)
 	envelope := errorEnvelope{RequestID: requestID}
 	envelope.Error.Code = code
 	envelope.Error.Message = message
 	writeJSON(w, status, envelope)
+}
+
+// requestIDFor returns the request ID from the request context, falling back
+// to the response header for handlers that run outside the standard chain.
+func requestIDFor(w http.ResponseWriter, r *http.Request) string {
+	requestID := RequestIDFromContext(r.Context())
+	if requestID == "" {
+		requestID = w.Header().Get("X-Request-ID")
+	}
+	return requestID
 }
 
 // apiErrorMetricCode maps a 5xx HTTP status onto the frozen recon_errors_total
