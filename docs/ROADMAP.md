@@ -183,7 +183,7 @@ Generated from the task headings. Pick the first unchecked row whose Needs are a
 | ☑ | M5-06 | Daily integrity job | M | M4-08, M1-15, M4-13 |
 | ☑ | M5-07 | Daily reconciliation report | M | M5-06, M4-07 |
 | ☑ | M5-08 | Case file report | M | M5-01, M4-13, M4-07 |
-| ☐ | M5-09 | Period close | L | M5-06, M4-06 |
+| ☑ | M5-09 | Period close | L | M5-06, M4-06 |
 | ☐ | M5-10 | Approval queue UI *(stretch)* | M | M4-11 |
 | ☐ | M5-11 | Weekly eval report *(stretch)* | S | M3-05 |
 | ☐ | M5-12 | Demo environment and M5 gate | M | M5-04, M5-05, M5-07, M5-08 |
@@ -1171,6 +1171,8 @@ code.
 **Done when**
 - One test per close check; reopen requires `admin` and is audited; golden test for the report.
 - Tests carry `// covers: FIN-56, FIN-57`.
+
+**Review gate (2026-12-06):** independent QA returned PASS and the adversary returned 0 blockers at `c7caa01` after the FIN-57 coverage correction. Test PASS with a fresh uncached `make test-integration` (69 packages) and a 2-page PDF smoke at that HEAD. The roadmap box is ticked on the implementation, test, and review evidence; a later docs-only commit does not change the reviewed code.
 
 ### M5-10 · Approval queue UI · M · stretch
 **Spec:** section 13.3 · **Needs:** M4-11
