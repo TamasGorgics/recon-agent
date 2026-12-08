@@ -49,6 +49,10 @@ var envBindings = []envBinding{
 	{EnvSlackCaseFileBaseURL, func(c *Config, v string) error { c.Slack.CaseFileBaseURL = v; return nil }},
 	{EnvMetricsWorkerAddr, func(c *Config, v string) error { c.Metrics.WorkerAddr = v; return nil }},
 	{EnvMetricsOutboxAddr, func(c *Config, v string) error { c.Metrics.OutboxAddr = v; return nil }},
+	{EnvAPIAddr, func(c *Config, v string) error { c.API.Addr = v; return nil }},
+	{EnvUIEnabled, applyUIBoolEnv(EnvUIEnabled, func(c *Config, v bool) { c.UI.Enabled = v })},
+	{EnvUISessionTTL, applyUISessionTTLEnv},
+	{EnvUIInsecureCookie, applyUIBoolEnv(EnvUIInsecureCookie, func(c *Config, v bool) { c.UI.InsecureCookie = v })},
 }
 
 // DefaultLogLevel is used when neither YAML nor the environment sets a level.
@@ -72,6 +76,7 @@ type Config struct {
 	Cases           CasesConfig           `yaml:"cases"`
 	Slack           SlackConfig           `yaml:"slack"`
 	Metrics         MetricsConfig         `yaml:"metrics"`
+	UI              UIType                `yaml:"ui"`
 }
 
 // String renders Config without credentials: database DSNs, the LLM API key,
@@ -79,8 +84,8 @@ type Config struct {
 // summarized by count. This keeps accidental %v/%+v logging from exposing
 // secrets.
 func (c Config) String() string {
-	return fmt.Sprintf("Config{Database:%s, Log:%+v, LLM:%s, Agent:%+v, Worker:%+v, Ledger:%+v, Ingest:%+v, Match:%+v, Synth:%+v, API:%s, Policy:%+v, Verifier:%s, AutoApplyLimits:%s, Cases:%+v, Slack:%s, Metrics:%s}",
-		redactedDatabase(c.Database), c.Log, redactedLLM(c.LLM), c.Agent, c.Worker, c.Ledger, c.Ingest, c.Match, c.Synth, c.API, c.Policy, c.Verifier, c.AutoApplyLimits, c.Cases, c.Slack, c.Metrics)
+	return fmt.Sprintf("Config{Database:%s, Log:%+v, LLM:%s, Agent:%+v, Worker:%+v, Ledger:%+v, Ingest:%+v, Match:%+v, Synth:%+v, API:%s, Policy:%+v, Verifier:%s, AutoApplyLimits:%s, Cases:%+v, Slack:%s, Metrics:%s, UI:%s}",
+		redactedDatabase(c.Database), c.Log, redactedLLM(c.LLM), c.Agent, c.Worker, c.Ledger, c.Ingest, c.Match, c.Synth, c.API, c.Policy, c.Verifier, c.AutoApplyLimits, c.Cases, c.Slack, c.Metrics, c.UI)
 }
 
 // Format implements fmt.Formatter so every verb, including %#v, uses the
@@ -152,6 +157,7 @@ func LoadFile(path string) (Config, error) {
 	cfg.Verifier = cfg.Verifier.WithDefaults()
 	cfg.AutoApplyLimits = cfg.AutoApplyLimits.WithDefaults()
 	cfg.Slack = cfg.Slack.Normalized()
+	cfg.UI = cfg.UI.WithDefaults()
 	return cfg, nil
 }
 
@@ -191,6 +197,9 @@ func (c Config) Validate() error {
 	if err := c.API.Validate(); err != nil {
 		return err
 	}
+	if err := c.UI.Validate(c.API.Addr); err != nil {
+		return err
+	}
 	if err := c.Slack.Validate(); err != nil {
 		return err
 	}
@@ -218,6 +227,7 @@ func defaults() Config {
 		AutoApplyLimits: DefaultAutoApplyLimitsConfig(),
 		Cases:           DefaultCasesConfig(),
 		Metrics:         DefaultMetricsConfig(),
+		UI:              DefaultUIConfig(),
 	}
 }
 

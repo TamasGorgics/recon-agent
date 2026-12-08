@@ -114,6 +114,21 @@ type ProposalList struct {
 	NextCursor string            `json:"next_cursor"`
 }
 
+// PendingProposal is one queue-row summary for the approval UI. It deliberately
+// omits payload and evidence: the queue only needs the proposal identity, the
+// case link, the policy tier/confidence, and redacted presentation text.
+type PendingProposal struct {
+	ID         string     `json:"id"`
+	CaseID     string     `json:"case_id"`
+	Type       string     `json:"type"`
+	RiskTier   string     `json:"risk_tier"`
+	Confidence float64    `json:"confidence"`
+	Rationale  string     `json:"rationale"`
+	CreatedAt  time.Time  `json:"created_at"`
+	ExpiresAt  *time.Time `json:"expires_at"`
+	CaseStatus string     `json:"case_status"`
+}
+
 // AgentRun is the bounded agent-run section of the case file.
 type AgentRun struct {
 	ID            string     `json:"id"`

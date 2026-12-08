@@ -49,7 +49,9 @@
 // transitions with a human:<approver UUID> actor, and appends approval.decided.
 // A repeated decision by the same approver is a no-write replay; any other
 // decision on an approved/rejected proposal is ErrDecisionConflict.
-// DecideByAPIKey maps approvers.api_key_id to the row and then calls Decide.
+// DecideByAPIKey maps approvers.api_key_id to the row and then calls
+// DecideWithOptions with zero options. DecideByAPIKeyWithOptions is the same
+// lookup plus additive options (reason/info-requested); it is the UI path.
 //
 // # HTTP decision route (M4-11 wave 2)
 //

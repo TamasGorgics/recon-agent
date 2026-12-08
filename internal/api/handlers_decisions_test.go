@@ -45,6 +45,9 @@ func TestProposalDecisionForwardsPrincipalAndPath(t *testing.T) {
 	if h.decisions.gotSource != "api" {
 		t.Fatalf("source = %q, want api", h.decisions.gotSource)
 	}
+	if h.decisions.gotOptions != (approval.DecisionOptions{}) {
+		t.Fatalf("legacy /v1 decision options = %+v, want zero options", h.decisions.gotOptions)
+	}
 
 	var result ProposalDecisionResult
 	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {

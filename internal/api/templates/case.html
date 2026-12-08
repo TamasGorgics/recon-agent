@@ -1,0 +1,46 @@
+{{define "case"}}{{template "head" .}}
+<h1>Case {{.ShortCaseID}}</h1>
+{{if .Recorded}}<p role="status">Decision recorded. If this repeated an earlier decision, it was already recorded.</p>{{end}}
+<dl>
+<dt>Case id</dt><dd><code>{{.CaseID}}</code></dd>
+<dt>Status</dt><dd>{{.Status}}</dd>
+<dt>Value</dt><dd>{{.ValueMinor}} {{.Currency}}</dd>
+<dt>Created</dt><dd>{{.CreatedAt}}</dd>
+</dl>
+<p><a href="{{.FilePath}}">Open case file</a></p>
+<h2>Pending proposals</h2>
+{{if .Empty}}
+<p>No proposals are pending approval for this case.</p>
+{{else}}
+<table>
+<thead>
+<tr><th>Proposal</th><th>Type</th><th>Risk</th><th>Confidence</th><th>Age</th><th>Expiry</th><th>Rationale</th><th>Decision</th></tr>
+</thead>
+<tbody>
+{{range .Proposals}}
+<tr>
+<td><code>{{.ShortID}}</code></td>
+<td>{{.Type}}</td>
+<td>{{.RiskTier}}</td>
+<td>{{.Confidence}}</td>
+<td>{{.Age}}</td>
+<td>{{if .Expired}}<span class="badge-expired">expired</span>{{else}}{{.Expiry}}{{end}}</td>
+<td>{{.Rationale}}</td>
+<td>
+{{if .CanDecide}}
+<form method="post" action="{{.DecisionPath}}" hx-post="{{.DecisionPath}}" hx-target="#decision-{{.ID}}" hx-swap="innerHTML">
+<input type="hidden" name="_csrf" value="{{.CSRF}}">
+<p><label for="reason-{{.ID}}">Reason (optional)</label><input id="reason-{{.ID}}" name="reason" type="text" maxlength="2000"></p>
+<button type="submit" name="decision" value="approved">Approve</button>
+<button type="submit" name="decision" value="rejected">Reject</button>
+</form>
+<div id="decision-{{.ID}}"></div>
+{{else}}<span>read only</span>{{end}}
+</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+<script src="{{.HTMXPath}}" defer></script>
+{{template "foot" .}}{{end}}

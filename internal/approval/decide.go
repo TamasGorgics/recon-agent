@@ -418,6 +418,14 @@ func validateDecisionReason(reason string) (string, error) {
 // runs the same decision path as Decide. A missing, inactive, or non-approver
 // row returns the corresponding typed error before any proposal write.
 func (s *Service) DecideByAPIKey(ctx context.Context, proposalID string, d Decision, apiKeyID, source string) (DecisionResult, error) {
+	return s.DecideByAPIKeyWithOptions(ctx, proposalID, d, apiKeyID, source, DecisionOptions{})
+}
+
+// DecideByAPIKeyWithOptions is DecideByAPIKey plus the additive decision
+// options. It resolves the approver by api_key_id exactly as the legacy method
+// does, then delegates to DecideWithOptions; no decision logic lives here. The
+// UI uses source="ui" and an optional reason.
+func (s *Service) DecideByAPIKeyWithOptions(ctx context.Context, proposalID string, d Decision, apiKeyID, source string, opts DecisionOptions) (DecisionResult, error) {
 	if s == nil {
 		return s.rejectDecision(fmt.Errorf("%w: nil service", ErrInvalidRequest))
 	}
@@ -437,7 +445,7 @@ func (s *Service) DecideByAPIKey(ctx context.Context, proposalID string, d Decis
 	if err != nil {
 		return s.rejectDecision(err)
 	}
-	return s.Decide(ctx, proposalID, d, approver.ID, source)
+	return s.DecideWithOptions(ctx, proposalID, d, approver.ID, source, opts)
 }
 
 // rejectDecision records one bounded failure and returns the empty result. It

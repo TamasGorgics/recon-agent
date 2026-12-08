@@ -289,6 +289,8 @@ func serveAPI(ctx context.Context, cfg config.Config, logger *slog.Logger, telem
 		Reports:         reportService,
 		Periods:         periodService,
 		Metrics:         processMetrics,
+		UI:              cfg.UI,
+		UIStore:         store,
 
 		SignatureAuth:     signatureVerifier.Middleware,
 		SlackInteractions: interactions,

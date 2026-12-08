@@ -370,8 +370,103 @@ func sanitizeRationale(value string) string {
 	return builder.String()
 }
 
+// ErrProposalSummaryNotFound signals an unknown proposal in the UI read model.
+// It is distinct from approval.ErrProposalNotFound so the read path can return
+// 404 before any decision service call.
+var ErrProposalSummaryNotFound = errors.New("api: proposal summary not found")
+
+// pendingProposalSelect is the exact spec section 8 queue projection. Payload
+// and evidence are intentionally absent.
+const pendingProposalSelect = `SELECT p.id::text, p.case_id::text, p.type,
+	       COALESCE(p.risk_tier, 'unset'), p.confidence::text, p.rationale,
+	       p.created_at, p.expires_at, c.status
+	  FROM proposals p JOIN cases c ON c.id = p.case_id`
+
+// ListPendingProposals returns pending proposals oldest first, bounded by
+// limit. A non-positive limit falls back to 100; callers cannot ask for an
+// unbounded queue.
+func (s *PostgresStore) ListPendingProposals(ctx context.Context, limit int) ([]PendingProposal, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	return s.listPendingProposals(ctx, ` WHERE p.status = 'pending_approval'`, limit)
+}
+
+// ListPendingProposalsByCase returns the pending proposals of one case oldest
+// first. The case shell needs every pending row, but the list stays bounded.
+func (s *PostgresStore) ListPendingProposalsByCase(ctx context.Context, caseID string) ([]PendingProposal, error) {
+	return s.listPendingProposals(ctx,
+		` WHERE p.status = 'pending_approval' AND p.case_id = $1::uuid`,
+		100, caseID)
+}
+
+func (s *PostgresStore) listPendingProposals(ctx context.Context, filter string, limit int, args ...any) ([]PendingProposal, error) {
+	args = append(args, limit)
+	sql := fmt.Sprintf(`%s%s ORDER BY p.created_at ASC, p.id ASC LIMIT $%d`,
+		pendingProposalSelect, filter, len(args))
+	rows, err := s.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("api: query pending proposals: %w", err)
+	}
+	defer rows.Close()
+
+	items := make([]PendingProposal, 0, limit)
+	for rows.Next() {
+		item, err := scanPendingProposal(rows)
+		if err != nil {
+			return nil, fmt.Errorf("api: scan pending proposal: %w", err)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("api: read pending proposals: %w", err)
+	}
+	return items, nil
+}
+
+// GetProposalSummary reads one proposal row regardless of status. The decision
+// handler uses it as the pre-service existence check and to find the case page;
+// the approval service remains authoritative on races and state.
+func (s *PostgresStore) GetProposalSummary(ctx context.Context, proposalID string) (PendingProposal, error) {
+	row := s.pool.QueryRow(ctx, pendingProposalSelect+` WHERE p.id = $1::uuid`, proposalID)
+	item, err := scanPendingProposal(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PendingProposal{}, ErrProposalSummaryNotFound
+	}
+	if err != nil {
+		return PendingProposal{}, fmt.Errorf("api: read proposal summary: %w", err)
+	}
+	return item, nil
+}
+
+type pendingProposalScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanPendingProposal(row pendingProposalScanner) (PendingProposal, error) {
+	var item PendingProposal
+	var confidence string
+	if err := row.Scan(&item.ID, &item.CaseID, &item.Type, &item.RiskTier,
+		&confidence, &item.Rationale, &item.CreatedAt, &item.ExpiresAt,
+		&item.CaseStatus); err != nil {
+		return PendingProposal{}, err
+	}
+	item.CreatedAt = item.CreatedAt.UTC()
+	if item.ExpiresAt != nil {
+		utc := item.ExpiresAt.UTC()
+		item.ExpiresAt = &utc
+	}
+	parsed, err := strconv.ParseFloat(strings.TrimSpace(confidence), 64)
+	if err != nil {
+		return PendingProposal{}, fmt.Errorf("parse proposal confidence: %w", err)
+	}
+	item.Confidence = parsed
+	return item, nil
+}
+
 // Ensure the store satisfies the handler interfaces at compile time.
 var (
 	_ CaseReader     = (*PostgresStore)(nil)
 	_ ProposalReader = (*PostgresStore)(nil)
+	_ UIStore        = (*PostgresStore)(nil)
 )
