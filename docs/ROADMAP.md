@@ -184,7 +184,7 @@ Generated from the task headings. Pick the first unchecked row whose Needs are a
 | ☑ | M5-07 | Daily reconciliation report | M | M5-06, M4-07 |
 | ☑ | M5-08 | Case file report | M | M5-01, M4-13, M4-07 |
 | ☑ | M5-09 | Period close | L | M5-06, M4-06 |
-| ☐ | M5-10 | Approval queue UI *(stretch)* | M | M4-11 |
+| ☑ | M5-10 | Approval queue UI *(stretch)* | M | M4-11 |
 | ☐ | M5-11 | Weekly eval report *(stretch)* | S | M3-05 |
 | ☐ | M5-12 | Demo environment and M5 gate | M | M5-04, M5-05, M5-07, M5-08 |
 | ☐ | M6-01 | Ticket adapter (Linear) *(stretch)* | L | M4-11, M4-12 |
@@ -1182,6 +1182,8 @@ code.
 
 **Done when**
 - Handler tests (including CSRF); a manual approve and reject round trip.
+
+**Review gate (2026-12-09):** independent QA returned PASS and the adversary returned 0 blockers at `78eb46b`; test PASS with a full uncached `make test-integration` (69 packages), live probes 116/116 (37 + 44 + 35), and a passing approve/reject round-trip transcript. The roadmap box is ticked on the implementation, test, and review evidence; a later docs-only commit does not change the reviewed code.
 
 ### M5-11 · Weekly eval report · S · stretch
 **Spec:** section 14 · **Needs:** M3-05
