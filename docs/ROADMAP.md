@@ -185,7 +185,7 @@ Generated from the task headings. Pick the first unchecked row whose Needs are a
 | ☑ | M5-08 | Case file report | M | M5-01, M4-13, M4-07 |
 | ☑ | M5-09 | Period close | L | M5-06, M4-06 |
 | ☑ | M5-10 | Approval queue UI *(stretch)* | M | M4-11 |
-| ☐ | M5-11 | Weekly eval report *(stretch)* | S | M3-05 |
+| ☑ | M5-11 | Weekly eval report *(stretch)* | S | M3-05 |
 | ☐ | M5-12 | Demo environment and M5 gate | M | M5-04, M5-05, M5-07, M5-08 |
 | ☐ | M6-01 | Ticket adapter (Linear) *(stretch)* | L | M4-11, M4-12 |
 | ☐ | M6-02 | Injection suite and red-team tests | M | M2-07, M3-04, M4-14 |
@@ -1193,6 +1193,8 @@ code.
 
 **Done when**
 - Golden test on fixture runs.
+
+**Review gate (2026-12-11):** independent QA returned PASS and the adversary returned 0 blockers at `e0b1191`; test PASS with a full uncached integration run (69 packages), an exact weekly Markdown golden, a 2-page PDF smoke, and a green CLI matrix. The roadmap box is ticked on the implementation, test, and review evidence; a later docs-only commit does not change the reviewed code.
 
 ### M5-12 · Demo environment and M5 gate · M
 **Spec:** section 19 (first criterion) · **Needs:** M5-04, M5-05, M5-07, M5-08
