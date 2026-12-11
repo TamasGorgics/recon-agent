@@ -1,0 +1,1 @@
+{{define "result"}}{{if .OK}}<div role="status">{{.Message}}{{if .CasePath}} <a href="{{.CasePath}}">View case</a>{{end}}</div>{{else}}<div role="alert">{{.Message}}</div>{{end}}{{end}}

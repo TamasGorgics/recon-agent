@@ -108,6 +108,10 @@ type APIConfig struct {
 	Keys []APIKey `yaml:"-"`
 }
 
+// EnvAPIAddr overrides APIConfig.Addr. It is also the value the UI's
+// loopback-only insecure-cookie check inspects.
+const EnvAPIAddr = "API_ADDR"
+
 // API defaults from spec section 5.1.
 const (
 	DefaultAPIAddr              = ":8080"
@@ -221,6 +225,9 @@ func (c Config) ValidateAPIRuntime() error {
 		return errors.New("config: database.app_url is required (set DATABASE_APP_URL or database.app_url in CONFIG_FILE)")
 	}
 	if err := c.API.Validate(); err != nil {
+		return err
+	}
+	if err := c.UI.Validate(c.API.Addr); err != nil {
 		return err
 	}
 	if len(c.API.Keys) == 0 {

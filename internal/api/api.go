@@ -63,9 +63,11 @@ type SwitchService interface {
 
 // DecisionService records one human approval decision. It is satisfied by
 // *approval.Service; the API key id is the authenticated principal, never a
-// secret in the request body.
+// secret in the request body. The options variant carries the optional reason
+// used by the UI; the /v1 handler keeps the legacy zero-option call.
 type DecisionService interface {
 	DecideByAPIKey(ctx context.Context, proposalID string, decision approval.Decision, apiKeyID, source string) (approval.DecisionResult, error)
+	DecideByAPIKeyWithOptions(ctx context.Context, proposalID string, decision approval.Decision, apiKeyID, source string, opts approval.DecisionOptions) (approval.DecisionResult, error)
 }
 
 // DailyReportRenderer builds and renders the daily reconciliation report in
@@ -93,6 +95,14 @@ type Options struct {
 	Decisions  DecisionService
 	Reports    DailyReportRenderer
 	Periods    PeriodService
+
+	// UI configures the optional server-rendered approval UI. Disabled by
+	// default; when enabled, api.New mounts the /ui subrouter outside the
+	// route table/OpenAPI contract.
+	UI config.UIType
+	// UIStore is the read model for the approval UI. It is required only when
+	// UI.Enabled. Queue and case reads are added in a later wave.
+	UIStore UIStore
 
 	// CaseFilePDF converts the rendered case-file HTML into PDF through the
 	// shared reports renderer (ChromePDF in production). The same HTML feeds
@@ -142,6 +152,9 @@ type API struct {
 
 	metrics        *metrics.Metrics
 	metricsHandler http.Handler
+
+	// ui is nil when the approval UI is disabled.
+	ui *uiServer
 
 	handler http.Handler
 }
@@ -246,6 +259,20 @@ func New(opts Options) (*API, error) {
 		metrics:        processMetrics,
 		metricsHandler: processMetrics.Handler(logger),
 	}
+	uiCfg := opts.UI.WithDefaults()
+	if uiCfg.Enabled {
+		if err := uiCfg.Validate(cfg.Addr); err != nil {
+			return nil, err
+		}
+		if opts.UIStore == nil {
+			return nil, errors.New("api: UI store is required when the UI is enabled")
+		}
+		ui, err := newUIServer(a, uiCfg, opts.UIStore)
+		if err != nil {
+			return nil, fmt.Errorf("api: build UI: %w", err)
+		}
+		a.ui = ui
+	}
 	if err := a.validateRouteAuth(); err != nil {
 		return nil, err
 	}
@@ -322,6 +349,11 @@ func (a *API) buildRouter() http.Handler {
 			})
 		}
 		router.Method(route.Method, route.Pattern, handler)
+	}
+	if a.ui != nil {
+		// Mounted outside routeTable, so /v1 and the OpenAPI contract are
+		// untouched. When disabled, nothing is mounted and /ui paths 404.
+		router.Mount("/ui", a.ui.router())
 	}
 	return router
 }

@@ -62,3 +62,17 @@ POST /v1/periods/{id}/reopen
 Listing needs a viewer key; close and reopen need admin. A refused close is `409 period_close_blocked` with the blockers under `error.blockers`; a not-yet-ended or already-closed period returns `period_not_ended` or `period_not_open`.
 
 Coverage definitions, report contents, and known limitations: [`docs/period-close.md`](docs/period-close.md).
+
+## Approval queue UI
+
+An opt-in, server-rendered Go + htmx page for humans to work the pending queue, open a case, and approve or reject through the same approval service as Slack. It is disabled by default (`UI_ENABLED=false`) and served at `/ui`; a viewer key is read-only, and approver/admin keys can decide. Decisions record `channel='ui'`.
+
+**Enable (local HTTP example)**
+
+```
+UI_ENABLED=true UI_INSECURE_COOKIE=true API_ADDR=127.0.0.1:8080 go run ./cmd/api
+```
+
+`UI_INSECURE_COOKIE` is loopback-only; in any other deployment terminate TLS at the API or at a proxy that preserves the external scheme and host. Sessions are process-local and expire after `UI_SESSION_TTL` (default 8h, bounds 1m..24h).
+
+Configuration, routes, CSRF/session behaviour, limitations, rollback, and the manual round trip: [`docs/approval-ui.md`](docs/approval-ui.md).

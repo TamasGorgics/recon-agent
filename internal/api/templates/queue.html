@@ -1,0 +1,39 @@
+{{define "queue"}}{{template "head" .}}
+<h1>Pending approvals</h1>
+<p>Signed in with role <strong>{{.Role}}</strong>.</p>
+{{if .Empty}}
+<p>No proposals are pending approval.</p>
+{{else}}
+<table>
+<thead>
+<tr><th>Proposal</th><th>Case</th><th>Type</th><th>Risk</th><th>Confidence</th><th>Age</th><th>Expiry</th><th>Rationale</th><th>Decision</th></tr>
+</thead>
+<tbody>
+{{range .Proposals}}
+<tr>
+<td><code>{{.ShortID}}</code></td>
+<td><a href="{{.CasePath}}">{{.ShortCaseID}}</a></td>
+<td>{{.Type}}</td>
+<td>{{.RiskTier}}</td>
+<td>{{.Confidence}}</td>
+<td>{{.Age}}</td>
+<td>{{if .Expired}}<span class="badge-expired">expired</span>{{else}}{{.Expiry}}{{end}}</td>
+<td>{{.Rationale}}</td>
+<td>
+{{if .CanDecide}}
+<form method="post" action="{{.DecisionPath}}" hx-post="{{.DecisionPath}}" hx-target="#decision-{{.ID}}" hx-swap="innerHTML">
+<input type="hidden" name="_csrf" value="{{.CSRF}}">
+<p><label for="reason-{{.ID}}">Reason (optional)</label><input id="reason-{{.ID}}" name="reason" type="text" maxlength="2000"></p>
+<button type="submit" name="decision" value="approved">Approve</button>
+<button type="submit" name="decision" value="rejected">Reject</button>
+</form>
+<div id="decision-{{.ID}}"></div>
+{{else}}<span>read only</span>{{end}}
+</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+<script src="{{.HTMXPath}}" defer></script>
+{{template "foot" .}}{{end}}

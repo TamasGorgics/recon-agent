@@ -140,15 +140,21 @@ type fakeDecisions struct {
 	gotDecision   approval.Decision
 	gotAPIKeyID   string
 	gotSource     string
+	gotOptions    approval.DecisionOptions
 	calls         int
 }
 
-func (f *fakeDecisions) DecideByAPIKey(_ context.Context, proposalID string, decision approval.Decision, apiKeyID, source string) (approval.DecisionResult, error) {
+func (f *fakeDecisions) DecideByAPIKey(ctx context.Context, proposalID string, decision approval.Decision, apiKeyID, source string) (approval.DecisionResult, error) {
+	return f.DecideByAPIKeyWithOptions(ctx, proposalID, decision, apiKeyID, source, approval.DecisionOptions{})
+}
+
+func (f *fakeDecisions) DecideByAPIKeyWithOptions(_ context.Context, proposalID string, decision approval.Decision, apiKeyID, source string, opts approval.DecisionOptions) (approval.DecisionResult, error) {
 	f.calls++
 	f.gotProposalID = proposalID
 	f.gotDecision = decision
 	f.gotAPIKeyID = apiKeyID
 	f.gotSource = source
+	f.gotOptions = opts
 	return f.result, f.err
 }
 
