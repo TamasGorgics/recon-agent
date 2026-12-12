@@ -29,10 +29,13 @@ Commands:
                    after each agent run; --suite e2e is the equivalent alias
                    record = live execution plus cassette recording under
                           <cassette-dir>/<provider>/<model>/<prompt>/<sha256>.json
-  report           render a Markdown + JSON eval report from durable results
+  report           render a Markdown + JSON eval report from durable results,
+                   or a two-week Markdown/PDF comparison
                    usage: recon-eval report --run <eval_run_id>
                           [--dataset-dir <path>] [--json <path>|--out-dir <dir>]
                           [--appendix-limit <n>]
+                          recon-eval report --weekly [--end YYYY-MM-DD]
+                          [--format markdown|pdf] [--out <path>]
   matcher          build the standalone matcher component report
                    usage: recon-eval matcher --split dev|test|injection
                           [--dataset-dir <path>] [--json <path>|--out-dir <dir>]

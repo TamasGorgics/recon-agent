@@ -76,3 +76,15 @@ UI_ENABLED=true UI_INSECURE_COOKIE=true API_ADDR=127.0.0.1:8080 go run ./cmd/api
 `UI_INSECURE_COOKIE` is loopback-only; in any other deployment terminate TLS at the API or at a proxy that preserves the external scheme and host. Sessions are process-local and expire after `UI_SESSION_TTL` (default 8h, bounds 1m..24h).
 
 Configuration, routes, CSRF/session behaviour, limitations, rollback, and the manual round trip: [`docs/approval-ui.md`](docs/approval-ui.md).
+
+## Weekly eval report
+
+A developer-facing rolling report answers "did the last seven days of evals regress against the week before?" — accuracy, false-fix, escalation, cost, latency, and steps, plus a 14-day cost trend and top failure modes — as Markdown or PDF.
+
+**CLI**
+
+```
+recon-eval report --weekly [--end YYYY-MM-DD] [--format markdown|pdf] [--out PATH]
+```
+
+Markdown goes to stdout by default; PDF needs `--out` and Chrome (`CHROME_PATH`). Read-only over `DATABASE_URL` base tables. Full windows, cohort, metrics, scheduling, and limitations: [`docs/weekly-eval-report.md`](docs/weekly-eval-report.md).

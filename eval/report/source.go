@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -202,4 +203,131 @@ func rawString(raw json.RawMessage) (string, bool) {
 		return number.String(), true
 	}
 	return "", false
+}
+
+// LoadRunsInRange loads every candidate run whose started_at is in the
+// half-open range [start, end) plus its case results. The query reads the base
+// eval tables as the caller's role (recon_app has SELECT) and deliberately does
+// not use the M5-05 v_eval_* owner-rights views. Incomplete and repeat-group
+// runs are returned so weekly aggregation can count and warn about them; a run
+// with no case rows comes back with an empty Cases slice via LEFT JOIN.
+func (s *PostgresSource) LoadRunsInRange(ctx context.Context, start, end time.Time) ([]RunWithCases, error) {
+	if s == nil {
+		return nil, errors.New("eval/report: weekly source is required")
+	}
+	if !start.Before(end) {
+		return nil, fmt.Errorf("eval/report: weekly range start %s must be before end %s",
+			start.UTC().Format(time.RFC3339Nano), end.UTC().Format(time.RFC3339Nano))
+	}
+	if s.pool == nil {
+		return nil, errors.New("eval/report: weekly source pool is required")
+	}
+	rows, err := s.pool.Query(ctx, weeklyRunRangeSelect, start, end)
+	if err != nil {
+		return nil, fmt.Errorf("query weekly eval runs: %w", err)
+	}
+	defer rows.Close()
+
+	joined := make([]weeklyJoinedRow, 0, 64)
+	for rows.Next() {
+		candidate, scanErr := scanWeeklyJoinedRow(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		joined = append(joined, candidate)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate weekly eval runs: %w", err)
+	}
+	return assembleWeeklyRuns(joined)
+}
+
+const weeklyRunRangeSelect = `SELECT r.id::text, r.suite, r.split, r.dataset_version, r.model,
+	       r.prompt_version, r.seed, COALESCE(r.git_sha, ''), r.config::text,
+	       r.started_at, r.ended_at, COALESCE(r.repeat_group::text, ''), r.repeat_index,
+	       c.scenario_id, c.failure_mode, c.correct, c.false_fix, c.escalated,
+	       c.cost_usd::text, c.latency_ms, c.steps
+	  FROM eval_runs r
+	  LEFT JOIN eval_case_results c ON c.eval_run_id = r.id
+	 WHERE r.started_at >= $1 AND r.started_at < $2
+	 ORDER BY r.started_at ASC, r.id ASC, c.id ASC`
+
+type weeklyJoinedRow struct {
+	run     RunRow
+	caseRow *CaseRow
+}
+
+func scanWeeklyJoinedRow(row scanRow) (weeklyJoinedRow, error) {
+	var (
+		candidate                         weeklyJoinedRow
+		split, configText                 string
+		scenarioID, failureMode, costText *string
+		correct, falseFix, escalated      *bool
+		latencyMS, steps                  *int
+	)
+	if err := row.Scan(&candidate.run.ID, &candidate.run.Suite, &split,
+		&candidate.run.DatasetVersion, &candidate.run.Model, &candidate.run.PromptVersion,
+		&candidate.run.Seed, &candidate.run.GitSHA, &configText,
+		&candidate.run.StartedAt, &candidate.run.EndedAt, &candidate.run.RepeatGroup,
+		&candidate.run.RepeatIndex, &scenarioID, &failureMode, &correct, &falseFix,
+		&escalated, &costText, &latencyMS, &steps); err != nil {
+		return weeklyJoinedRow{}, fmt.Errorf("scan weekly eval run: %w", err)
+	}
+	candidate.run.Split = dataset.Split(strings.TrimSpace(split))
+	if !candidate.run.Split.Valid() {
+		return weeklyJoinedRow{}, fmt.Errorf("eval run %s has unknown split %q",
+			candidate.run.ID, split)
+	}
+	config, err := parseRunConfig(configText)
+	if err != nil {
+		return weeklyJoinedRow{}, fmt.Errorf("eval run %s config: %w", candidate.run.ID, err)
+	}
+	candidate.run.Aborted = config.aborted
+	candidate.run.AbortReason = config.abortReason
+	candidate.run.CostCapUSD = config.costCap
+	if scenarioID == nil {
+		return candidate, nil
+	}
+	if failureMode == nil || correct == nil || falseFix == nil || escalated == nil ||
+		costText == nil || latencyMS == nil || steps == nil {
+		return weeklyJoinedRow{}, fmt.Errorf(
+			"eval run %s case %s has incomplete result columns", candidate.run.ID, *scenarioID)
+	}
+	candidate.caseRow = &CaseRow{
+		RunID:       candidate.run.ID,
+		ScenarioID:  *scenarioID,
+		FailureMode: *failureMode,
+		Correct:     *correct,
+		FalseFix:    *falseFix,
+		Escalated:   *escalated,
+		CostUSD:     *costText,
+		LatencyMS:   *latencyMS,
+		Steps:       *steps,
+	}
+	return candidate, nil
+}
+
+// assembleWeeklyRuns groups joined rows by run while preserving first-seen
+// order. The SQL query already orders rows, but grouping here keeps the source
+// honest if a future query changes its ORDER BY.
+func assembleWeeklyRuns(rows []weeklyJoinedRow) ([]RunWithCases, error) {
+	runs := make([]RunWithCases, 0)
+	index := make(map[string]int, len(rows))
+	for _, row := range rows {
+		position, ok := index[row.run.ID]
+		if !ok {
+			position = len(runs)
+			index[row.run.ID] = position
+			runs = append(runs, RunWithCases{Run: row.run})
+		}
+		if row.caseRow == nil {
+			continue
+		}
+		if row.caseRow.RunID != row.run.ID {
+			return nil, fmt.Errorf("case %s run id %q does not match run %s",
+				row.caseRow.ScenarioID, row.caseRow.RunID, row.run.ID)
+		}
+		runs[position].Cases = append(runs[position].Cases, *row.caseRow)
+	}
+	return runs, nil
 }
