@@ -78,3 +78,14 @@ func TestRunUsageErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestRunM2MissingCassetteDir(t *testing.T) {
+	dir := t.TempDir()
+	code, _, errOut := runCLI(t, "run", "--suite", "m2", "--llm", "cassette", "--cassette-dir", dir)
+	if code != 1 {
+		t.Fatalf("code = %d, want 1; stderr=%q", code, errOut)
+	}
+	if !strings.Contains(errOut, "cassette_miss") {
+		t.Fatalf("stderr = %q, want cassette_miss", errOut)
+	}
+}

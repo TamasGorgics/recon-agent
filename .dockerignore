@@ -1,0 +1,27 @@
+# Build context exclusions for recon-agent:local (M5-12).
+#
+# The runtime image copies only binaries plus policy.yaml, models.yaml,
+# prompts/, eval cassettes/datasets/thresholds, and scripts/. Everything below is
+# either not needed by the build or must never enter the image (VCS metadata,
+# run artifacts, local env files, editor caches, test output).
+.git
+.gitignore
+.github
+.team
+.idea
+.vscode
+.DS_Store
+.env
+.env.*
+artifacts
+bin
+dist
+tmp
+coverage.out
+coverage.html
+*.log
+*.test
+docs
+deploy
+compose
+api

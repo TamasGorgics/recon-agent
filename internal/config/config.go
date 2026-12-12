@@ -23,6 +23,11 @@ const (
 	EnvOpenCodeBaseURL  = "OPENCODE_BASE_URL"
 	EnvOpenCodeModel    = "OPENCODE_MODEL"
 	EnvAPIKeys          = "API_KEYS"
+	// EnvWorkerSchedulersEnabled toggles the worker's daily integrity/report
+	// schedulers. Unset (or empty) keeps the production default enabled; the
+	// demo compose file sets it to false so the demo worker enqueues no outbox
+	// rows.
+	EnvWorkerSchedulersEnabled = "WORKER_SCHEDULERS_ENABLED"
 )
 
 type envBinding struct {
@@ -49,6 +54,7 @@ var envBindings = []envBinding{
 	{EnvSlackCaseFileBaseURL, func(c *Config, v string) error { c.Slack.CaseFileBaseURL = v; return nil }},
 	{EnvMetricsWorkerAddr, func(c *Config, v string) error { c.Metrics.WorkerAddr = v; return nil }},
 	{EnvMetricsOutboxAddr, func(c *Config, v string) error { c.Metrics.OutboxAddr = v; return nil }},
+	{EnvWorkerSchedulersEnabled, applyWorkerSchedulersEnv},
 	{EnvAPIAddr, func(c *Config, v string) error { c.API.Addr = v; return nil }},
 	{EnvUIEnabled, applyUIBoolEnv(EnvUIEnabled, func(c *Config, v bool) { c.UI.Enabled = v })},
 	{EnvUISessionTTL, applyUISessionTTLEnv},

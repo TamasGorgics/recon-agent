@@ -7,7 +7,7 @@ TEST_DATABASE_URL ?= $(DATABASE_URL)
 export DATABASE_URL := $(DATABASE_URL)
 export TEST_DATABASE_URL := $(TEST_DATABASE_URL)
 
-.PHONY: help build lint lint-negative test test-integration test-live test-fault db-up db-down migrate test-db-clean verify fin-coverage must-not demo demo-m1 demo-m2 demo-ops demo-quality
+.PHONY: help build lint lint-negative test test-integration test-live test-fault test-demo db-up db-down migrate test-db-clean verify fin-coverage must-not demo demo-down demo-reset demo-m1 demo-m2 demo-ops demo-quality
 
 help:
 	@echo "Targets:"
@@ -18,15 +18,18 @@ help:
 	@printf '  %-16s %s\n' 'test' 'go test -race ./...'
 	@printf '  %-16s %s\n' 'test-integration' 'go test -race -tags=integration -parallel=4 -p 1 ./...'
 	@printf '  %-16s %s\n' 'test-live' 'manual live LLM test; requires OPENCODE_API_KEY'
+	@printf '  %-16s %s\n' 'test-demo' 'scripts/demo_test.sh (fake docker; no daemon or network)'
 	@printf '  %-16s %s\n' 'test-fault' 'fault/invariant/concurrency subset (integration+faultinject, -p 1)'
 	@printf '  %-16s %s\n' 'db-up' 'docker compose up -d --wait postgres'
 	@printf '  %-16s %s\n' 'db-down' 'docker compose down'
 	@printf '  %-16s %s\n' 'migrate' 'go run ./cmd/recon migrate up'
 	@printf '  %-16s %s\n' 'test-db-clean' 'go run ./cmd/recon testdb clean'
-	@printf '  %-16s %s\n' 'verify' 'db-up migrate build lint test test-integration'
+	@printf '  %-16s %s\n' 'verify' 'db-up migrate build lint test test-integration test-demo'
 	@printf '  %-16s %s\n' 'fin-coverage' 'stub until M6-07'
 	@printf '  %-16s %s\n' 'must-not' 'stub until M6-04'
-	@printf '  %-16s %s\n' 'demo' 'stub until M5-12'
+	@printf '  %-16s %s\n' 'demo' 'full-stack demo: build image, seed, cassette pipeline, report, dashboards'
+	@printf '  %-16s %s\n' 'demo-down' 'stop the demo stack; volumes and artifacts preserved'
+	@printf '  %-16s %s\n' 'demo-reset' 'stop the demo stack, remove its volumes and artifacts/demo'
 	@printf '  %-16s %s\n' 'demo-m1' 'M1 end-to-end demo: seed 1, realistic, 14 days'
 	@printf '  %-16s %s\n' 'demo-m2' 'M2 end-to-end gate: replay cassettes, no key required'
 	@printf '  %-16s %s\n' 'demo-ops' 'M5-04 dashboard data: M1 demo + synthetic ops rows (reset)'
@@ -61,6 +64,9 @@ test-live:
 test-fault:
 	go test -race -count=1 -tags='integration faultinject' -p 1 ./internal/fault ./internal/invariants ./internal/executor -run 'Fault|Invariants|Check|Concurrency'
 
+test-demo:
+	./scripts/demo_test.sh
+
 db-up:
 	docker compose up -d --wait postgres
 
@@ -73,7 +79,7 @@ migrate:
 test-db-clean:
 	go run ./cmd/recon testdb clean
 
-verify: db-up migrate build lint test test-integration
+verify: db-up migrate build lint test test-integration test-demo
 	@echo "verify: OK"
 
 fin-coverage:
@@ -85,8 +91,13 @@ must-not:
 	@exit 1
 
 demo:
-	@printf '%s\n' 'target demo: not implemented until M5-12' >&2
-	@exit 1
+	./scripts/demo.sh up
+
+demo-down:
+	./scripts/demo.sh down
+
+demo-reset:
+	./scripts/demo.sh reset
 
 demo-m1:
 	go run ./cmd/recon demo seed --seed 1 --days 14 --difficulty realistic --reset

@@ -10,6 +10,12 @@
 # intentionally disabled so the local demo needs no credentials. Published
 # ports are bound to 127.0.0.1 so an unauthenticated Phoenix is never exposed
 # on the LAN; do not widen these bindings on an untrusted network.
+#
+# M5-12 adds the app services (api, worker, outbox) and a one-shot demo-setup
+# service. Everything joins recon-net, an internal network: app containers can
+# reach each other but have no egress. All host ports are loopback-bound.
+# demo-setup is profile-gated so a plain `docker compose up` never runs it; the
+# demo script invokes it with `docker compose run --rm --no-deps demo-setup`.
 services:
   postgres:
     image: postgres:16.15
@@ -18,7 +24,7 @@ services:
       POSTGRES_PASSWORD: recon
       POSTGRES_DB: recon
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - recon-pgdata:/var/lib/postgresql/data
       - ./compose/initdb/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
@@ -27,6 +33,9 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    networks:
+      - recon-net
+      - recon-edge
 
   phoenix:
     # Pinned reviewed tag (spec §8.1); never `latest`. Phoenix 22 serves the
@@ -48,10 +57,15 @@ services:
       - "127.0.0.1:4318:6006" # OTLP/HTTP; Phoenix serves /v1/traces on the UI port
     volumes:
       - recon-phoenix-data:/data
+    networks:
+      - recon-net
+      - recon-edge
 
   prometheus:
     # Self-scrape only (M5-04 decision AQ-3). The pinned tag is asserted by
-    # internal/dashboards tests and docs/ROADMAP.md evidence.
+    # internal/dashboards tests and docs/ROADMAP.md evidence. App services do
+    # not expose scrape targets to Prometheus (Q-102): the dashboards' history
+    # is synthetic Postgres data, not live application metrics.
     image: prom/prometheus:v3.16.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -66,6 +80,9 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    networks:
+      - recon-net
+      - recon-edge
 
   grafana:
     # Dev-only Grafana. Anonymous access, sign-up, analytics, and plugin
@@ -102,6 +119,135 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+    networks:
+      - recon-net
+      - recon-edge
+
+  # Long-running application services. They run the same local image as
+  # demo-setup; only api publishes a host port. The API requires the two Slack
+  # values at startup even when the UI is disabled; the placeholders are
+  # deliberately non-secret and never used to deliver anything.
+  api:
+    image: recon-agent:local
+    # One shared tag: `docker compose build` builds this service, and worker,
+    # outbox, and demo-setup consume the resulting image.
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["/usr/local/bin/recon-api"]
+    environment:
+      DATABASE_URL: postgres://recon:recon@postgres:5432/recon?sslmode=disable
+      DATABASE_APP_URL: postgres://recon_dev_app:recon_dev_app_local_only@postgres:5432/recon?sslmode=disable
+      API_ADDR: 0.0.0.0:8080
+      API_KEYS: '[{"id":"demo-admin","role":"admin","key":"recon-demo-admin-local-only-000000000000"}]'
+      SLACK_BOT_TOKEN: demo-placeholder-unused
+      SLACK_SIGNING_SECRET: demo-placeholder-unused
+      SLACK_CHANNEL_ID: demo-placeholder-unused
+      SLACK_CASE_FILE_BASE_URL: http://127.0.0.1:8080
+      UI_ENABLED: "false"
+      POLICY_FILE: /app/policy.yaml
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # GET (not wget --spider, which sends HEAD and the API answers 405).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks:
+      - recon-net
+      - recon-edge
+
+  worker:
+    image: recon-agent:local
+    command: ["/usr/local/bin/recon-worker"]
+    environment:
+      # config.Validate() requires the admin DSN even though the worker opens
+      # only the app and agent read-only role pools.
+      DATABASE_URL: postgres://recon:recon@postgres:5432/recon?sslmode=disable
+      DATABASE_APP_URL: postgres://recon_dev_app:recon_dev_app_local_only@postgres:5432/recon?sslmode=disable
+      DATABASE_AGENT_URL: postgres://recon_dev_agent_ro:recon_dev_agent_ro_local_only@postgres:5432/recon?sslmode=disable
+      OPENCODE_API_KEY: demo-placeholder-unused
+      METRICS_WORKER_ADDR: 127.0.0.1:9091
+      # Demo-only: never run the 02:00/02:30 UTC daily jobs. Their
+      # report.daily/integrity.failed outbox rows are untagged and would block
+      # the next guarded demo reset (AQ-3b). Production leaves this unset.
+      WORKER_SCHEDULERS_ENABLED: "false"
+      POLICY_FILE: /app/policy.yaml
+      TZ: UTC
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The worker's metrics listener serves only GET /metrics; /healthz is a
+      # deliberate 404 pinned by internal/metrics tests.
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:9091/metrics"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks:
+      - recon-net
+
+  outbox:
+    image: recon-agent:local
+    command: ["/usr/local/bin/recon-outbox"]
+    environment:
+      DATABASE_APP_URL: postgres://recon_dev_app:recon_dev_app_local_only@postgres:5432/recon?sslmode=disable
+      SLACK_BOT_TOKEN: demo-placeholder-unused
+      SLACK_SIGNING_SECRET: demo-placeholder-unused
+      SLACK_CHANNEL_ID: demo-placeholder-unused
+      SLACK_CASE_FILE_BASE_URL: http://127.0.0.1:8080
+      METRICS_OUTBOX_ADDR: 127.0.0.1:9092
+      TZ: UTC
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # Same metrics-only listener contract as the worker.
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:9092/metrics"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks:
+      - recon-net
+
+  demo-setup:
+    image: recon-agent:local
+    profiles: ["tools"]
+    command: ["/app/scripts/demo.sh", "setup"]
+    environment:
+      # Admin DSN for migrations, seeding, and sandbox maintenance; both role
+      # DSNs are present because the report and demo commands open the app role.
+      DATABASE_URL: postgres://recon:recon@postgres:5432/recon?sslmode=disable
+      DATABASE_APP_URL: postgres://recon_dev_app:recon_dev_app_local_only@postgres:5432/recon?sslmode=disable
+      DEMO_DATE: ${DEMO_DATE:-}
+      OPENCODE_API_KEY: demo-placeholder-unused
+      POLICY_FILE: /app/policy.yaml
+      TZ: UTC
+    volumes:
+      - ./artifacts/demo:/artifacts/demo
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - recon-net
+
+networks:
+  recon-net:
+    # No egress from app containers. Cassette replay, Slack placeholders, and
+    # the synthetic data paths must not require the public internet.
+    internal: true
+  recon-edge:
+    # Host-published ports live on a normal bridge. Docker Desktop (macOS)
+    # does not publish ports for containers attached only to an internal
+    # network, so the services that need a loopback host port join this
+    # network as well. Worker, outbox, and demo-setup stay recon-net-only,
+    # which keeps the cassette pipeline and Slack delivery without egress.
+    driver: bridge
 
 volumes:
   recon-pgdata:

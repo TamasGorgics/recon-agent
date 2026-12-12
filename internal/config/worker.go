@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,14 +22,25 @@ const (
 
 // WorkerConfig configures the background case worker. DailyBudgetUSD is a
 // decimal string so a YAML float is a configuration error rather than silently
-// rounded money.
+// rounded money. SchedulersEnabled is a pointer so an omitted key (nil) keeps
+// the production default enabled: only an explicit false disables the daily
+// integrity/report schedulers (the demo worker does this so it never enqueues
+// an untagged outbox row).
 type WorkerConfig struct {
-	Concurrency    int           `yaml:"concurrency"`
-	PollInterval   time.Duration `yaml:"poll_interval"`
-	LeaseTTL       time.Duration `yaml:"lease_ttl"`
-	DailyBudgetUSD DecimalString `yaml:"daily_budget_usd"`
-	MaxAttempts    int           `yaml:"max_attempts"`
-	ShutdownGrace  time.Duration `yaml:"shutdown_grace"`
+	Concurrency       int           `yaml:"concurrency"`
+	PollInterval      time.Duration `yaml:"poll_interval"`
+	LeaseTTL          time.Duration `yaml:"lease_ttl"`
+	DailyBudgetUSD    DecimalString `yaml:"daily_budget_usd"`
+	MaxAttempts       int           `yaml:"max_attempts"`
+	ShutdownGrace     time.Duration `yaml:"shutdown_grace"`
+	SchedulersEnabled *bool         `yaml:"schedulers_enabled"`
+}
+
+// SchedulersEnabledOrDefault reports whether the daily integrity and report
+// schedulers should run. An omitted key (nil) means enabled; only an explicit
+// false disables them.
+func (c WorkerConfig) SchedulersEnabledOrDefault() bool {
+	return c.SchedulersEnabled == nil || *c.SchedulersEnabled
 }
 
 // DefaultWorkerConfig returns the locked M2-10 defaults.
@@ -77,6 +89,18 @@ func (c WorkerConfig) Validate() error {
 	if c.ShutdownGrace <= 0 {
 		return fmt.Errorf("config: worker.shutdown_grace must be positive, got %s", c.ShutdownGrace)
 	}
+	return nil
+}
+
+// applyWorkerSchedulersEnv parses WORKER_SCHEDULERS_ENABLED. The variable is
+// never secret; the error names only the variable. An unset/empty value never
+// reaches here, so an omitted key stays nil (enabled).
+func applyWorkerSchedulersEnv(c *Config, raw string) error {
+	value, err := strconv.ParseBool(strings.TrimSpace(raw))
+	if err != nil {
+		return fmt.Errorf("config: %s must be true or false", EnvWorkerSchedulersEnabled)
+	}
+	c.Worker.SchedulersEnabled = &value
 	return nil
 }
 

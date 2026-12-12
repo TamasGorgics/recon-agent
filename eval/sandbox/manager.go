@@ -183,6 +183,34 @@ func (m *Manager) Clone(ctx context.Context, ds *dataset.Dataset, load LoadOptio
 	if err := validateCloneInputs(ds, load); err != nil {
 		return nil, err
 	}
+	s, err := m.clone(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.loadWorld(ctx, ds, load); err != nil {
+		closeErr := s.Close(context.WithoutCancel(ctx))
+		return nil, errors.Join(fmt.Errorf("sandbox: load world into %q: %w", s.Name, err), closeErr)
+	}
+	m.logger.Debug("sandbox clone ready", "database", s.Name, "template", m.template)
+	return s, nil
+}
+
+// CloneEmpty creates a fresh database from the template with the same
+// disposable role logins as Clone, but without loading a generated dataset.
+// Callers that own a fixed fixture (for example the M2 replay) use this to
+// reuse the sandbox lifecycle without a dataset manifest.
+func (m *Manager) CloneEmpty(ctx context.Context) (*Sandbox, error) {
+	s, err := m.clone(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m.logger.Debug("empty sandbox clone ready", "database", s.Name, "template", m.template)
+	return s, nil
+}
+
+// clone performs the shared database/role provisioning half of Clone. The
+// caller owns the returned Sandbox and must Close it.
+func (m *Manager) clone(ctx context.Context) (*Sandbox, error) {
 	if _, err := m.EnsureTemplate(ctx); err != nil {
 		return nil, err
 	}
@@ -262,10 +290,6 @@ func (m *Manager) Clone(ctx context.Context, ds *dataset.Dataset, load LoadOptio
 	}
 	s.Exec = s.execRole.Pool
 
-	if err := s.loadWorld(ctx, ds, load); err != nil {
-		return fail(fmt.Errorf("sandbox: load world into %q: %w", name, err))
-	}
-	m.logger.Debug("sandbox clone ready", "database", name, "template", m.template)
 	return s, nil
 }
 

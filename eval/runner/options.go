@@ -23,6 +23,7 @@ const (
 	DefaultSuite       = "agent"
 	SuiteAgent         = DefaultSuite
 	SuiteE2E           = "e2e"
+	SuiteM2            = "m2"
 	DefaultRepeat      = 1
 	DefaultConcurrency = 4
 	MinConcurrency     = 1
@@ -120,7 +121,7 @@ func ParseOptions(args []string, out io.Writer) (Options, error) {
 		update      bool
 		e2e         bool
 	)
-	fs.StringVar(&suite, "suite", DefaultSuite, "eval suite: agent or e2e")
+	fs.StringVar(&suite, "suite", DefaultSuite, "eval suite: agent, e2e, or m2")
 	fs.StringVar(&split, "split", string(dataset.Dev), "dataset split: dev, test, or injection")
 	fs.StringVar(&model, "model", "", "model API id (default: config default)")
 	fs.StringVar(&prompt, "prompt", "", "prompt version (default: config default / v1)")
@@ -201,8 +202,16 @@ agent run: approval request -> simulated approver -> executor -> tie-out. The
 canonical persisted suite is "e2e". --e2e requires --repeat 1. --e2e with an
 unset or "agent" --suite selects e2e; an incompatible --suite is a usage error.
 
+--suite m2 is the fixed M2 fixture replay: it loads eval/fixtures/m2
+(fee_variance, reference_typo, duplicate_charge) into a disposable eval sandbox
+and replays the 12 committed cassettes under
+< cassette-dir >/opencode/deepseek-v4.1-flash/v1. It is cassette-only (v1
+prompt, default model), does not read a dataset split or write eval_runs, and
+fails hard with cassette_miss when the corpus is incomplete or a request is
+missing. There is no live fallback.
+
 Flags:
-  --suite string         eval suite: "agent" or "e2e" (default "agent")
+  --suite string         eval suite: "agent", "e2e", or "m2" (default "agent")
   --e2e                  run the end-to-end approval/executor/tie-out pipeline
   --split string         dataset split: dev, test, or injection (default "dev")
   --model string         model API id (default: config default)
@@ -223,7 +232,7 @@ never a flag), refuses to overwrite an existing cassette unless
 
 Exit codes:
   0  run completed, or intentionally stopped by the cost cap
-  1  validation, database, agent, scoring, or e2e pipeline failure
+  1  validation, database, agent, scoring, or cassette replay failure
   2  flag or usage error
 `
 
@@ -268,17 +277,21 @@ func defaultInt(value int, set bool, fallback int) int {
 // mode and canonical persisted suite. --e2e and --suite e2e may be combined
 // because they name the same mode (spec section 5 shows both); only an
 // incompatible explicit suite or an explicit --e2e=false with --suite e2e is a
-// usage error.
+// usage error. The m2 suite is a separate fixed replay mode and cannot be
+// combined with --e2e.
 func SelectSuite(opts *Options) error {
 	if opts == nil {
 		return usagef("options are required")
 	}
-	if opts.Suite != SuiteAgent && opts.Suite != SuiteE2E {
-		return usagef("--suite %q is not supported; valid suites are %q and %q",
-			opts.Suite, SuiteAgent, SuiteE2E)
+	if opts.Suite != SuiteAgent && opts.Suite != SuiteE2E && opts.Suite != SuiteM2 {
+		return usagef("--suite %q is not supported; valid suites are %q, %q, and %q",
+			opts.Suite, SuiteAgent, SuiteE2E, SuiteM2)
 	}
 	if opts.E2ESet && !opts.E2E && opts.Suite == SuiteE2E {
 		return usagef("--e2e=false conflicts with --suite e2e")
+	}
+	if opts.E2E && opts.Suite == SuiteM2 {
+		return usagef("--e2e is not supported with --suite m2")
 	}
 	if opts.E2E {
 		opts.Suite = SuiteE2E
@@ -297,6 +310,38 @@ func SelectSuite(opts *Options) error {
 func Validate(opts Options) error {
 	if err := SelectSuite(&opts); err != nil {
 		return err
+	}
+	if opts.Suite == SuiteM2 {
+		// The M2 suite is deliberately fixed: it replays the committed
+		// eval/fixtures/m2 world and its v1 cassette corpus, so dataset,
+		// resume, and live/record flags are rejected rather than silently
+		// ignored.
+		if opts.SplitSet {
+			return usagef("--suite m2 uses the fixed eval/fixtures/m2 world; --split is not supported")
+		}
+		if opts.DatasetDir != "" {
+			return usagef("--suite m2 uses the fixed eval/fixtures/m2 world; --dataset-dir is not supported")
+		}
+		if opts.LLM != LLMCassette {
+			return usagef("--suite m2 is cassette-only; --llm must be %q", LLMCassette)
+		}
+		if opts.Repeat != 1 {
+			return usagef("--suite m2 requires --repeat 1, got %d", opts.Repeat)
+		}
+		if opts.Resume != "" {
+			return usagef("--suite m2 does not persist eval_runs; --resume is not supported")
+		}
+		if opts.Seed != nil {
+			return usagef("--suite m2 uses the fixed eval/fixtures/m2 world; --seed is not supported")
+		}
+		if opts.Prompt != config.DefaultAgentPromptVersion {
+			return usagef("--suite m2 uses prompt %q, got %q",
+				config.DefaultAgentPromptVersion, opts.Prompt)
+		}
+		if opts.Model != config.DefaultLLMModel {
+			return usagef("--suite m2 uses model %q, got %q",
+				config.DefaultLLMModel, opts.Model)
+		}
 	}
 	if !opts.Split.Valid() {
 		return usagef("--split %q is not dev, test, or injection", opts.Split)

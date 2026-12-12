@@ -17,6 +17,14 @@ import (
 const (
 	postgresDatasourceUID   = "recon-postgres"
 	prometheusDatasourceUID = "recon-prometheus"
+
+	// M5-12 compose contract values. The credentials are local-only development
+	// values from compose/initdb/01-roles.sql; the API key is a non-secret
+	// fixed placeholder longer than the 32-character minimum.
+	composeAdminDSN    = "postgres://recon:recon@postgres:5432/recon?sslmode=disable"
+	composeAppDSN      = "postgres://recon_dev_app:recon_dev_app_local_only@postgres:5432/recon?sslmode=disable"
+	composeAgentDSN    = "postgres://recon_dev_agent_ro:recon_dev_agent_ro_local_only@postgres:5432/recon?sslmode=disable"
+	composeDemoAPIKeys = `[{"id":"demo-admin","role":"admin","key":"recon-demo-admin-local-only-000000000000"}]`
 )
 
 func repoFile(t *testing.T, rel string) string {
@@ -96,6 +104,12 @@ type prometheusDocument struct {
 type composeDocument struct {
 	Services map[string]composeService `yaml:"services"`
 	Volumes  map[string]any            `yaml:"volumes"`
+	Networks map[string]composeNetwork `yaml:"networks"`
+}
+
+type composeNetwork struct {
+	Internal bool   `yaml:"internal"`
+	Driver   string `yaml:"driver"`
 }
 
 type composeService struct {
@@ -106,6 +120,8 @@ type composeService struct {
 	Environment map[string]string         `yaml:"environment"`
 	DependsOn   map[string]composeDepends `yaml:"depends_on"`
 	Healthcheck *composeHealthcheck       `yaml:"healthcheck"`
+	Profiles    []string                  `yaml:"profiles"`
+	Networks    []string                  `yaml:"networks"`
 }
 
 type composeDepends struct {
@@ -677,11 +693,79 @@ func TestM504Provisioning(t *testing.T) {
 
 	t.Run("compose", func(t *testing.T) {
 		doc := loadYAML[composeDocument](t, "compose.yaml")
-		for _, forbidden := range []string{"api", "worker", "outbox", "recon-api", "recon-worker"} {
-			if _, ok := doc.Services[forbidden]; ok {
-				t.Errorf("compose unexpectedly adds app service %q", forbidden)
+
+		network, ok := doc.Networks["recon-net"]
+		if !ok {
+			t.Fatal("compose is missing the recon-net network")
+		}
+		if !network.Internal {
+			t.Error("recon-net is not internal; app containers would have egress")
+		}
+
+		// Docker Desktop does not publish ports for containers attached only to
+		// an internal network, so host-published services join this non-internal
+		// bridge as well.
+		edge, ok := doc.Networks["recon-edge"]
+		if !ok {
+			t.Fatal("compose is missing the recon-edge network")
+		}
+		if edge.Internal {
+			t.Error("recon-edge is internal; loopback host-port publishes would not work")
+		}
+		if edge.Driver != "bridge" {
+			t.Errorf("recon-edge driver = %q, want bridge", edge.Driver)
+		}
+
+		for _, name := range []string{
+			"postgres", "phoenix", "prometheus", "grafana",
+			"api", "worker", "outbox", "demo-setup",
+		} {
+			service, ok := doc.Services[name]
+			if !ok {
+				t.Errorf("compose is missing the %s service", name)
+				continue
+			}
+			requireNetwork(t, name, service.Networks, "recon-net")
+			requireAllPortsLoopback(t, name, service.Ports)
+		}
+
+		for _, name := range []string{"postgres", "phoenix", "prometheus", "grafana", "api"} {
+			if service, ok := doc.Services[name]; ok {
+				requireNetwork(t, name, service.Networks, "recon-edge")
 			}
 		}
+		for _, name := range []string{"worker", "outbox", "demo-setup"} {
+			if service, ok := doc.Services[name]; ok && hasNetwork(service.Networks, "recon-edge") {
+				t.Errorf("%s joins recon-edge; it must stay recon-net-only (no egress)", name)
+			}
+		}
+		for name, service := range doc.Services {
+			if len(service.Ports) > 0 {
+				requireNetwork(t, name, service.Networks, "recon-edge")
+			}
+		}
+
+		postgres, ok := doc.Services["postgres"]
+		if !ok {
+			t.Fatal("compose is missing the postgres service")
+		}
+		if postgres.Image != "postgres:16.15" {
+			t.Errorf("postgres image = %q, want pinned postgres:16.15", postgres.Image)
+		}
+		requireLoopbackPort(t, "postgres", postgres.Ports)
+		requireHealthcheck(t, "postgres", postgres.Healthcheck, "pg_isready")
+
+		phoenix, ok := doc.Services["phoenix"]
+		if !ok {
+			t.Fatal("compose is missing the phoenix service")
+		}
+		if phoenix.Image != "arizephoenix/phoenix:22.0.1" {
+			t.Errorf("phoenix image = %q, want pinned arizephoenix/phoenix:22.0.1", phoenix.Image)
+		}
+		if got := phoenix.Environment["PHOENIX_ENABLE_AUTH"]; got != "false" {
+			t.Errorf("phoenix PHOENIX_ENABLE_AUTH = %q, want false for local-only auth", got)
+		}
+		requireLoopbackPort(t, "phoenix", phoenix.Ports)
 
 		prom, ok := doc.Services["prometheus"]
 		if !ok {
@@ -738,6 +822,142 @@ func TestM504Provisioning(t *testing.T) {
 			t.Errorf("grafana depends_on prometheus = %q, want service_started", got)
 		}
 
+		// M5-12 positive app-topology assertions. The same local image backs all
+		// four, and every app service waits for a healthy Postgres.
+		for _, name := range []string{"api", "worker", "outbox", "demo-setup"} {
+			service, ok := doc.Services[name]
+			if !ok {
+				t.Errorf("compose is missing the %s app service", name)
+				continue
+			}
+			if service.Image != "recon-agent:local" {
+				t.Errorf("%s image = %q, want recon-agent:local", name, service.Image)
+			}
+			if got := service.DependsOn["postgres"].Condition; got != "service_healthy" {
+				t.Errorf("%s depends_on postgres = %q, want service_healthy", name, got)
+			}
+		}
+
+		api := doc.Services["api"]
+		if len(api.Ports) != 1 || !strings.Contains(api.Ports[0], ":8080") {
+			t.Errorf("api ports = %v, want exactly one loopback 8080 publish", api.Ports)
+		}
+		for key, want := range map[string]string{
+			"DATABASE_URL":     composeAdminDSN,
+			"DATABASE_APP_URL": composeAppDSN,
+			"API_ADDR":         "0.0.0.0:8080",
+			"API_KEYS":         composeDemoAPIKeys,
+			"UI_ENABLED":       "false",
+			"POLICY_FILE":      "/app/policy.yaml",
+			"TZ":               "UTC",
+		} {
+			if got := api.Environment[key]; got != want {
+				t.Errorf("api environment %s = %q, want %q", key, got, want)
+			}
+		}
+		for _, key := range []string{
+			"SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET", "SLACK_CHANNEL_ID", "SLACK_CASE_FILE_BASE_URL",
+		} {
+			if strings.TrimSpace(api.Environment[key]) == "" {
+				t.Errorf("api environment %s is empty; the API requires Slack placeholders to boot", key)
+			}
+		}
+		requireHealthcheck(t, "api", api.Healthcheck, "/healthz")
+		if api.Healthcheck != nil {
+			if probe := strings.Join(api.Healthcheck.Test, " "); strings.Contains(probe, "--spider") {
+				t.Errorf("api healthcheck uses wget --spider (HEAD), but the API answers HEAD with 405: %q", probe)
+			}
+		}
+
+		worker := doc.Services["worker"]
+		if len(worker.Ports) != 0 {
+			t.Errorf("worker ports = %v, want none (health only inside recon-net)", worker.Ports)
+		}
+		for key, want := range map[string]string{
+			"DATABASE_URL":              composeAdminDSN,
+			"DATABASE_APP_URL":          composeAppDSN,
+			"DATABASE_AGENT_URL":        composeAgentDSN,
+			"OPENCODE_API_KEY":          "demo-placeholder-unused",
+			"METRICS_WORKER_ADDR":       "127.0.0.1:9091",
+			"WORKER_SCHEDULERS_ENABLED": "false",
+			"POLICY_FILE":               "/app/policy.yaml",
+			"TZ":                        "UTC",
+		} {
+			if got := worker.Environment[key]; got != want {
+				t.Errorf("worker environment %s = %q, want %q", key, got, want)
+			}
+		}
+		requireHealthcheck(t, "worker", worker.Healthcheck, "127.0.0.1:9091/metrics")
+		// Only the demo worker disables the daily schedulers; no other service
+		// may carry the switch.
+		for name, service := range doc.Services {
+			if name == "worker" {
+				continue
+			}
+			if _, ok := service.Environment["WORKER_SCHEDULERS_ENABLED"]; ok {
+				t.Errorf("service %s sets WORKER_SCHEDULERS_ENABLED; only the demo worker may", name)
+			}
+		}
+
+		outbox := doc.Services["outbox"]
+		if len(outbox.Ports) != 0 {
+			t.Errorf("outbox ports = %v, want none (health only inside recon-net)", outbox.Ports)
+		}
+		for key, want := range map[string]string{
+			"DATABASE_APP_URL":    composeAppDSN,
+			"METRICS_OUTBOX_ADDR": "127.0.0.1:9092",
+			"TZ":                  "UTC",
+		} {
+			if got := outbox.Environment[key]; got != want {
+				t.Errorf("outbox environment %s = %q, want %q", key, got, want)
+			}
+		}
+		for _, key := range []string{
+			"SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET", "SLACK_CHANNEL_ID", "SLACK_CASE_FILE_BASE_URL",
+		} {
+			if strings.TrimSpace(outbox.Environment[key]) == "" {
+				t.Errorf("outbox environment %s is empty; the outbox requires Slack placeholders to boot", key)
+			}
+		}
+		requireHealthcheck(t, "outbox", outbox.Healthcheck, "127.0.0.1:9092/metrics")
+
+		setup := doc.Services["demo-setup"]
+		if len(setup.Ports) != 0 {
+			t.Errorf("demo-setup ports = %v, want none", setup.Ports)
+		}
+		if len(setup.Profiles) != 1 || setup.Profiles[0] != "tools" {
+			t.Errorf("demo-setup profiles = %v, want only tools", setup.Profiles)
+		}
+		command := strings.Join(setup.Command, " ")
+		if !strings.Contains(command, "/app/scripts/demo.sh") || !strings.Contains(command, "setup") {
+			t.Errorf("demo-setup command = %q, want /app/scripts/demo.sh setup", command)
+		}
+		requireMount(t, "demo-setup", setup.Volumes, "./artifacts/demo:/artifacts/demo")
+		for key, want := range map[string]string{
+			"DATABASE_URL":     composeAdminDSN,
+			"DATABASE_APP_URL": composeAppDSN,
+			"OPENCODE_API_KEY": "demo-placeholder-unused",
+			"POLICY_FILE":      "/app/policy.yaml",
+			"TZ":               "UTC",
+		} {
+			if got := setup.Environment[key]; got != want {
+				t.Errorf("demo-setup environment %s = %q, want %q", key, got, want)
+			}
+		}
+		if _, ok := setup.Environment["DEMO_DATE"]; !ok {
+			t.Error("demo-setup environment DEMO_DATE is missing")
+		}
+
+		// demo-setup must stay out of the default `docker compose up` set.
+		for name, service := range doc.Services {
+			if name == "demo-setup" {
+				continue
+			}
+			if len(service.Profiles) > 0 {
+				t.Errorf("service %s is profile-gated by %v; only demo-setup may be", name, service.Profiles)
+			}
+		}
+
 		for _, volume := range []string{"recon-prometheus-data", "recon-grafana-data"} {
 			if _, ok := doc.Volumes[volume]; !ok {
 				t.Errorf("compose named volume %q is not declared", volume)
@@ -754,6 +974,31 @@ func requireLoopbackPort(t *testing.T, service string, ports []string) {
 		}
 	}
 	t.Errorf("%s ports = %v, want a 127.0.0.1-bound published port", service, ports)
+}
+
+func requireAllPortsLoopback(t *testing.T, service string, ports []string) {
+	t.Helper()
+	for _, port := range ports {
+		if !strings.HasPrefix(port, "127.0.0.1:") {
+			t.Errorf("%s port %q is not bound to 127.0.0.1", service, port)
+		}
+	}
+}
+
+func requireNetwork(t *testing.T, service string, networks []string, want string) {
+	t.Helper()
+	if !hasNetwork(networks, want) {
+		t.Errorf("%s networks = %v, want %q", service, networks, want)
+	}
+}
+
+func hasNetwork(networks []string, want string) bool {
+	for _, network := range networks {
+		if network == want {
+			return true
+		}
+	}
+	return false
 }
 
 func requireMount(t *testing.T, service string, mounts []string, want string) {
