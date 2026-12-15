@@ -36,6 +36,103 @@ func TestWorkerDefaults(t *testing.T) {
 	if worker.ShutdownGrace != 10*time.Second {
 		t.Errorf("worker.shutdown_grace = %s, want 10s", worker.ShutdownGrace)
 	}
+	if worker.SchedulersEnabled != nil {
+		t.Errorf("worker.schedulers_enabled = %v, want nil (omitted means enabled)", *worker.SchedulersEnabled)
+	}
+	if !worker.SchedulersEnabledOrDefault() {
+		t.Error("default worker schedulers are disabled, want enabled")
+	}
+}
+
+func TestWorkerSchedulersEnabledSwitch(t *testing.T) {
+	clearEnv(t)
+	dir := t.TempDir()
+
+	// An omitted YAML key stays nil and therefore enabled: this is the
+	// production default that an incomplete config file must not flip.
+	omitted := filepath.Join(dir, "omitted.yaml")
+	if err := os.WriteFile(omitted, []byte(`database:
+  url: postgres://recon:recon@localhost:5432/recon?sslmode=disable
+worker:
+  concurrency: 2
+`), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	cfg, err := LoadFile(omitted)
+	if err != nil {
+		t.Fatalf("LoadFile omitted schedulers: %v", err)
+	}
+	if cfg.Worker.SchedulersEnabled != nil {
+		t.Fatalf("omitted schedulers_enabled = %v, want nil", *cfg.Worker.SchedulersEnabled)
+	}
+	if !cfg.Worker.SchedulersEnabledOrDefault() {
+		t.Fatal("omitted schedulers_enabled disabled the schedulers, want enabled")
+	}
+
+	for _, tc := range []struct {
+		name string
+		yaml string
+		want bool
+	}{
+		{name: "yaml enabled", yaml: "  schedulers_enabled: true\n", want: true},
+		{name: "yaml disabled", yaml: "  schedulers_enabled: false\n", want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(dir, tc.name+".yaml")
+			data := `database:
+  url: postgres://recon:recon@localhost:5432/recon?sslmode=disable
+worker:
+` + tc.yaml
+			if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+				t.Fatalf("write config: %v", err)
+			}
+			cfg, err := LoadFile(path)
+			if err != nil {
+				t.Fatalf("LoadFile: %v", err)
+			}
+			if cfg.Worker.SchedulersEnabled == nil {
+				t.Fatal("schedulers_enabled = nil, want the explicit YAML value")
+			}
+			if got := cfg.Worker.SchedulersEnabledOrDefault(); got != tc.want {
+				t.Fatalf("schedulers enabled = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestWorkerSchedulersEnabledEnv(t *testing.T) {
+	clearEnv(t)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !cfg.Worker.SchedulersEnabledOrDefault() {
+		t.Fatal("env omitted disabled the schedulers, want enabled")
+	}
+
+	t.Setenv(EnvWorkerSchedulersEnabled, "false")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load false: %v", err)
+	}
+	if cfg.Worker.SchedulersEnabled == nil || cfg.Worker.SchedulersEnabledOrDefault() {
+		t.Fatal("WORKER_SCHEDULERS_ENABLED=false did not disable the schedulers")
+	}
+
+	t.Setenv(EnvWorkerSchedulersEnabled, "true")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load true: %v", err)
+	}
+	if !cfg.Worker.SchedulersEnabledOrDefault() {
+		t.Fatal("WORKER_SCHEDULERS_ENABLED=true did not enable the schedulers")
+	}
+
+	t.Setenv(EnvWorkerSchedulersEnabled, "not-a-bool")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), EnvWorkerSchedulersEnabled) {
+		t.Fatalf("invalid WORKER_SCHEDULERS_ENABLED error = %v, want it to name %s", err, EnvWorkerSchedulersEnabled)
+	}
 }
 
 func TestWorkerYAMLQuarterDecimal(t *testing.T) {

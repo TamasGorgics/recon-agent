@@ -14,7 +14,10 @@ read Postgres through a dedicated read-only login that can select the twelve
 dashboard-facing owner-rights views (five `v_ops_*` from M5-04 and seven
 `v_eval_*` added by M5-05), and the ops dashboard shows a Prometheus
 self-scrape as one supplementary panel. They are not a production monitoring
-deployment, and they do not add application services to compose. The ops panel
+deployment; the M5-12 `make demo` adds the demo API, worker, outbox, and
+one-shot `demo-setup` services to compose (see [`docs/demo.md`](demo.md)), but
+the dashboards still read only Postgres plus the Prometheus self-scrape and add
+no Prometheus application targets. The ops panel
 data comes from the synthetic `recon demo ops` seed; the quality panel data
 comes from `recon demo quality`, which includes the M1 and ops layers. Both are
 **demo evidence, not a production M2–M4 pipeline run, eval result, or
@@ -41,8 +44,10 @@ requires non-empty seeded panels) is expected to fail until
 `recon demo quality` is run.
 
 `docker compose up -d --wait` starts Postgres, Phoenix, Prometheus, and Grafana
-and waits for the healthchecks. No API, worker, outbox, or other application
-service is added (M5-04 decision AQ-3). Grafana is published on
+and waits for the healthchecks. M5-04 itself added no API, worker, outbox, or
+other application service (AQ-3); M5-12's `make demo` now starts the demo API,
+worker, and outbox plus its one-shot `demo-setup` (see [`docs/demo.md`](demo.md)).
+Grafana is published on
 `http://127.0.0.1:3000` and Prometheus on `http://127.0.0.1:9090` by default;
 `GRAFANA_PORT` / `PROMETHEUS_PORT` may change the host port only.
 
@@ -431,7 +436,9 @@ record either check as passed until a human confirms it.
   separately (see [`docs/integrity.md`](integrity.md)); this dashboard task adds
   no alerting for them.
 - M6 retention, redaction, PAN scan, or production quality claims.
-- Application services in compose or live application-metrics scraping.
+- Live application-metrics scraping or Prometheus application targets. M5-12's
+  `make demo` adds the demo app services to compose, but Prometheus still
+  scrapes only itself.
 - Grafana/Prometheus authentication, TLS, retention, or network exposure
   beyond the loopback dev boundary.
 - Changing the pre-existing Postgres host publish binding or dev passwords;

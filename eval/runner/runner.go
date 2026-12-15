@@ -41,6 +41,24 @@ type Deps struct {
 // Summary is the command result across every run/repeat.
 type Summary struct {
 	Runs []RunSummary
+	// M2 is set only for the fixed `--suite m2` replay. It carries the
+	// summary line the demo asserts.
+	M2 *M2Summary
+}
+
+// M2Summary describes one fixed M2 fixture replay.
+type M2Summary struct {
+	Scenarios []string
+	Cassettes int
+	Steps     int
+	Results   []M2ScenarioResult
+}
+
+// M2ScenarioResult is one fixture scenario's proposal outcome.
+type M2ScenarioResult struct {
+	Scenario     string
+	ProposalType string
+	Steps        int
 }
 
 // RunSummary is one eval run's operator summary.
@@ -76,6 +94,9 @@ func Run(ctx context.Context, opts Options, deps Deps) (Summary, error) {
 	}
 	if err := SelectSuite(&opts); err != nil {
 		return Summary{}, err
+	}
+	if opts.Suite == SuiteM2 {
+		return runM2(ctx, opts, deps)
 	}
 
 	var (
@@ -611,6 +632,16 @@ func newUUID() (string, error) {
 // String renders a human-readable summary for the CLI.
 func (s Summary) String() string {
 	var builder strings.Builder
+	if s.M2 != nil {
+		fmt.Fprintf(&builder,
+			"suite=m2 scenarios=%s cassettes=%d llm=cassette live_calls=0 steps=%d\n",
+			strings.Join(s.M2.Scenarios, ","), s.M2.Cassettes, s.M2.Steps)
+		for _, result := range s.M2.Results {
+			fmt.Fprintf(&builder, "scenario=%s proposal=%s steps=%d\n",
+				result.Scenario, result.ProposalType, result.Steps)
+		}
+		return builder.String()
+	}
 	for _, run := range s.Runs {
 		fmt.Fprintf(&builder,
 			"run %s: completed %d/%d scenarios (skipped %d), spent %s of cap %s",

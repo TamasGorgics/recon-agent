@@ -88,3 +88,7 @@ recon-eval report --weekly [--end YYYY-MM-DD] [--format markdown|pdf] [--out PAT
 ```
 
 Markdown goes to stdout by default; PDF needs `--out` and Chrome (`CHROME_PATH`). Read-only over `DATABASE_URL` base tables. Full windows, cohort, metrics, scheduling, and limitations: [`docs/weekly-eval-report.md`](docs/weekly-eval-report.md).
+
+## Demo
+
+`make demo` brings up the full M5 demo stack (Postgres, API, worker, outbox, Phoenix, Prometheus, Grafana), seeds 14 days of synthetic data, replays the fixed M2 cassettes, renders the daily HTML report, and verifies both dashboards. It needs Docker + Compose v2 and host `python3`; after the image exists it runs offline at zero LLM cost. `make demo-down` stops the stack and `make demo-reset` wipes its volumes and report artifacts. Prerequisites, click path, credentials, boundaries, and troubleshooting: [`docs/demo.md`](docs/demo.md).

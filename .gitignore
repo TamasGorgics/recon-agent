@@ -10,3 +10,4 @@ dist/
 .team/
 *.log
 tmp/
+artifacts/demo/

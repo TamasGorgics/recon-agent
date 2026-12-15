@@ -18,13 +18,16 @@ const usage = `usage: recon-eval <command> [arguments]
 
 Commands:
   run              run the eval on one committed dataset split
-                   usage: recon-eval run --suite agent|e2e [--e2e]
+                   usage: recon-eval run --suite agent|e2e|m2 [--e2e]
                           --split dev|test|injection
                           --model <id> --prompt <version> --seed <n> --repeat <k>
                           --concurrency <n> --llm live|record|cassette
                           --max-cost-usd <decimal>
                           [--cassette-dir <path>] [--update-cassettes]
                           [--resume <eval_run_id>] [--dataset-dir <path>]
+                   --suite m2 replays the fixed eval/fixtures/m2 world and the
+                   12 committed M2 cassettes; it is cassette-only and does not
+                   read a split or write eval_runs
                    --e2e runs the approval/approver/executor/tie-out pipeline
                    after each agent run; --suite e2e is the equivalent alias
                    record = live execution plus cassette recording under

@@ -295,3 +295,42 @@ func TestBuildRunConfigE2EMarker(t *testing.T) {
 		t.Fatalf("agent config unexpectedly carries e2e: %#v", agentDocument["e2e"])
 	}
 }
+
+func TestM2SuiteOptions(t *testing.T) {
+	t.Setenv("OPENCODE_API_KEY", "")
+	ok, err := ParseOptions([]string{"--suite", "m2", "--llm", "cassette", "--cassette-dir", "/tmp/m2-cassettes"}, &bytes.Buffer{})
+	if err != nil {
+		t.Fatalf("ParseOptions: %v", err)
+	}
+	ApplyDefaults(&ok)
+	if err := Validate(ok); err != nil {
+		t.Fatalf("Validate m2: %v", err)
+	}
+	if ok.Suite != SuiteM2 || ok.LLM != LLMCassette {
+		t.Fatalf("m2 options = %+v", ok)
+	}
+
+	cases := map[string][]string{
+		"live":        {"--suite", "m2", "--llm", "live", "--max-cost-usd", "1"},
+		"split":       {"--suite", "m2", "--split", "test"},
+		"dataset dir": {"--suite", "m2", "--dataset-dir", "/tmp/ds"},
+		"prompt":      {"--suite", "m2", "--prompt", "v2"},
+		"model":       {"--suite", "m2", "--model", "other-model"},
+		"repeat":      {"--suite", "m2", "--repeat", "2"},
+		"seed":        {"--suite", "m2", "--seed", "1"},
+		"resume":      {"--suite", "m2", "--resume", "11111111-1111-4111-8111-111111111111"},
+		"e2e":         {"--suite", "m2", "--e2e"},
+	}
+	for name, args := range cases {
+		t.Run(name, func(t *testing.T) {
+			opts, err := ParseOptions(args, &bytes.Buffer{})
+			if err != nil {
+				t.Fatalf("ParseOptions(%v): %v", args, err)
+			}
+			ApplyDefaults(&opts)
+			if err := Validate(opts); !IsUsage(err) {
+				t.Fatalf("Validate(%v) = %v, want usage error", args, err)
+			}
+		})
+	}
+}

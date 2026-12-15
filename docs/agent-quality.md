@@ -9,7 +9,10 @@ accepted residuals are recorded as Q-103 in `docs/open-questions.md`.
 The dashboard is **dev-only**, provisioned from files in `deploy/`, and reads
 Postgres through the same dedicated read-only login as the M5-04 ops dashboard
 (`recon_dashboards_ro`). It is not a production quality-monitoring deployment
-and does not add an application service, datasource, or compose service. Panel
+and adds no datasource or dashboard role; M5-12's `make demo` adds the demo API,
+worker, outbox, and one-shot `demo-setup` services to compose (see
+[`docs/demo.md`](demo.md)), but the quality panels still read only the
+`v_eval_*` views. Panel
 data comes from the synthetic `recon demo quality` seed: it is **synthetic demo
 evidence, not a production eval or M2–M4 pipeline run** (see
 [Synthetic data boundary](#synthetic-data-boundary)).
@@ -275,7 +278,10 @@ Do not record it as passed until a human confirms it.
   separately (see [`docs/integrity.md`](integrity.md)); this dashboard task adds
   no alerting for them.
 - M6 retention, redaction, PAN scan, or production quality claims.
-- New compose services, Grafana/Prometheus containers, datasources, or roles.
+- New compose services, Grafana/Prometheus containers, datasources, or roles
+  from M5-05. M5-12's `make demo` later adds the demo app services (API,
+  worker, outbox, `demo-setup`); the quality dashboard remains a Postgres-only
+  read of the `v_eval_*` views.
 - Grafana/Prometheus authentication, TLS, retention, or non-loopback exposure
   beyond the existing dev boundary.
 - Changing the pre-existing Postgres host publish binding or dev passwords.

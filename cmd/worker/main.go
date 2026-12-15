@@ -39,7 +39,9 @@ shutdown.
 
 In long-running mode it also runs the M5-06 daily integrity job at 02:00 UTC
 and the M5-07 daily reconciliation report at 02:30 UTC, both with catch-up and
-idempotent enqueue. --once is case-only and starts no scheduler.
+idempotent enqueue. WORKER_SCHEDULERS_ENABLED=false disables both daily loops
+(the demo worker uses this so it never enqueues an outbox row); case polling
+continues. --once is case-only and starts no scheduler.
 
 Flags:
   --once   process at most one available case and exit
@@ -213,44 +215,48 @@ func runWorker(ctx context.Context, cfg config.Config, logger *slog.Logger, tele
 		return runWorkerMode(ctx, true, pollWorker, pollWorker, nil, logger)
 	}
 
-	integrityScheduler, err := integrity.NewScheduler(integrity.SchedulerOptions{
-		Runner: integrity.RunnerFunc(func(ctx context.Context) (integrity.Result, error) {
-			return integrity.Run(ctx, app.Pool, integrity.Options{
-				TriggeredBy:    integrity.TriggerSchedule,
-				Clock:          timeSource,
-				Observer:       integrityObserver,
-				TieoutObserver: tieoutObserver,
+	scheduler, err := buildWorkerSchedulers(
+		cfg.Worker.SchedulersEnabledOrDefault(), logger,
+		func() (schedulerLoop, error) {
+			return integrity.NewScheduler(integrity.SchedulerOptions{
+				Runner: integrity.RunnerFunc(func(ctx context.Context) (integrity.Result, error) {
+					return integrity.Run(ctx, app.Pool, integrity.Options{
+						TriggeredBy:    integrity.TriggerSchedule,
+						Clock:          timeSource,
+						Observer:       integrityObserver,
+						TieoutObserver: tieoutObserver,
+					})
+				}),
+				LatestScheduledRunDate: func(ctx context.Context) (integrity.Date, bool, error) {
+					return integrity.LatestScheduledRunDate(ctx, app.Pool)
+				},
+				Clock:   timeSource,
+				Sleeper: integrity.TimerSleeper{},
+				Logger:  logger,
 			})
-		}),
-		LatestScheduledRunDate: func(ctx context.Context) (integrity.Date, bool, error) {
-			return integrity.LatestScheduledRunDate(ctx, app.Pool)
 		},
-		Clock:   timeSource,
-		Sleeper: integrity.TimerSleeper{},
-		Logger:  logger,
-	})
+		func() (schedulerLoop, error) {
+			reportSource, err := reports.NewSQLSource(app.Pool)
+			if err != nil {
+				return nil, fmt.Errorf("build report source: %w", err)
+			}
+			return reports.NewScheduler(reports.SchedulerOptions{
+				Source:  reportSource,
+				Enqueue: reportEnqueuer{pool: app.Pool}.Enqueue,
+				Clock:   timeSource,
+				Sleeper: reports.TimerSleeper{},
+				Logger:  logger,
+			})
+		})
 	if err != nil {
-		return fmt.Errorf("build integrity scheduler: %w", err)
+		return err
 	}
-
-	reportSource, err := reports.NewSQLSource(app.Pool)
-	if err != nil {
-		return fmt.Errorf("build report source: %w", err)
-	}
-	reportScheduler, err := reports.NewScheduler(reports.SchedulerOptions{
-		Source:  reportSource,
-		Enqueue: reportEnqueuer{pool: app.Pool}.Enqueue,
-		Clock:   timeSource,
-		Sleeper: reports.TimerSleeper{},
-		Logger:  logger,
-	})
-	if err != nil {
-		return fmt.Errorf("build report scheduler: %w", err)
-	}
-
-	scheduler := &workerScheduler{
-		loops:  []schedulerLoop{integrityScheduler, reportScheduler},
-		logger: logger,
+	if scheduler == nil {
+		// The daily loops are disabled. Keep the long-running process
+		// (case polling and the /metrics listener) alive with a context-blocked
+		// idle scheduler; no report.daily or integrity.failed row can be
+		// constructed or enqueued.
+		scheduler = idleScheduler{}
 	}
 	if err := runWorkerMode(ctx, false, pollWorker, pollWorker, scheduler, logger); err != nil {
 		return err
@@ -307,6 +313,53 @@ func (s *workerScheduler) Run(ctx context.Context) error {
 	return firstErr
 }
 
+// schedulerConstructor builds one daily scheduler loop. Production wires the
+// real integrity/report schedulers; tests substitute fakes so the enabled gate
+// can be asserted without a database.
+type schedulerConstructor func() (schedulerLoop, error)
+
+// buildWorkerSchedulers gates the daily integrity and report loops. A disabled
+// configuration constructs neither loop (so it can never enqueue report.daily
+// or integrity.failed) and returns a nil scheduler; the caller substitutes a
+// context-blocked idle scheduler to keep runWorkerMode's non-nil invariant.
+func buildWorkerSchedulers(
+	enabled bool,
+	logger *slog.Logger,
+	integrityConstructor schedulerConstructor,
+	reportConstructor schedulerConstructor,
+) (schedulerLoop, error) {
+	if !enabled {
+		if logger != nil {
+			logger.Info("worker: daily schedulers disabled; integrity and report jobs will not run",
+				"env", config.EnvWorkerSchedulersEnabled)
+		}
+		return nil, nil
+	}
+	integrityLoop, err := integrityConstructor()
+	if err != nil {
+		return nil, fmt.Errorf("build integrity scheduler: %w", err)
+	}
+	reportLoop, err := reportConstructor()
+	if err != nil {
+		return nil, fmt.Errorf("build report scheduler: %w", err)
+	}
+	return &workerScheduler{
+		loops:  []schedulerLoop{integrityLoop, reportLoop},
+		logger: logger,
+	}, nil
+}
+
+// idleScheduler keeps long-running mode's non-nil scheduler invariant when the
+// daily schedulers are disabled. It blocks until the process is canceled and
+// then returns nil, leaving the case poll loop and metrics listener untouched.
+type idleScheduler struct{}
+
+// Run implements schedulerLoop.
+func (idleScheduler) Run(ctx context.Context) error {
+	<-ctx.Done()
+	return nil
+}
+
 // reportEnqueuer writes report.daily rows in a short write transaction using
 // the outbox unique idempotency key.
 type reportEnqueuer struct {
@@ -329,7 +382,8 @@ func (e reportEnqueuer) Enqueue(ctx context.Context, topic string, payload []byt
 
 // runWorkerMode is the single mode switch. --once processes at most one case
 // and never starts the integrity scheduler; long-running mode joins the poll
-// loop and the scheduler for the whole process lifetime.
+// loop and the daily scheduler (or the context-blocked idle scheduler when the
+// daily loops are disabled) for the whole process lifetime.
 func runWorkerMode(
 	ctx context.Context,
 	once bool,
