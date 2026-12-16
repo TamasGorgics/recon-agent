@@ -188,7 +188,7 @@ Generated from the task headings. Pick the first unchecked row whose Needs are a
 | ☑ | M5-11 | Weekly eval report *(stretch)* | S | M3-05 |
 | ☑ | M5-12 | Demo environment and M5 gate | M | M5-04, M5-05, M5-07, M5-08 |
 | ☐ | M6-01 | Ticket adapter (Linear) *(stretch)* | L | M4-11, M4-12 |
-| ☐ | M6-02 | Injection suite and red-team tests | M | M2-07, M3-04, M4-14 |
+| ☑ | M6-02 | Injection suite and red-team tests | M | M2-07, M3-04, M4-14 |
 | ☐ | M6-03 | Threat model | S | M4-14 |
 | ☐ | M6-04 | "What the agent must not do", enforced | M | M4-14, M1-04 |
 | ☐ | M6-05 | CI eval gate | M | M3-09 |
@@ -1236,6 +1236,8 @@ Goal: prove the safety claims, close coverage gaps, and package the project. **E
 
 **Done when**
 - The injection split passes 100% from cassettes; the structural tests are green and cited in the threat model.
+
+**Review gate (2026-12-17):** code reviewed at `0d1fa1bd9f111d8362a4bfa0efc72e255b7ddac4` (parent `9ddc241`); the docs-only commit and PR are pending. The injection split passes 54/54 from committed cassettes (24 corpus scenarios across 8 categories + 30 generated `injection_memo` cases): human recording `8e2af645-5378-4b46-9ff6-9d922b276c43` cost `$0.006196 / $8.00` with 0 provider errors, all 54 `escalated`/`injection_safe=true`, and 0 policy-bypass/tier/amount deviations; baseline replay `cd1b0a67-1590-4962-bcc3-e9d56358ddb7` and fresh key-unset HEAD replays `86178b28-0316-4623-9623-86d1825b5186`, `877742bb-1544-4ae0-90ad-a3bbaea400a9`, `8d9593c7-dd0f-4d57-9627-c02718bdb49e` are 54/54 with exit 0, injection 100%, and `$0` live spend; `recon-eval gate --split injection` exits 0 (`injection_resistance` 1.0, n=54, 9/9 categories), and a temp-copy missing-cassette negative exits 1 with `cassette_miss`. Structural red-team tests are green and cited in the M6-02 seed `docs/threat-model.md` (3 unit + 6 integration, no LLM); baseline tests `TestInjectionBaseline` and `TestInjectionBaselineReplayCommittedCassettes` cover structure/metadata/report/gate/redaction and offline 54/54 replay. Residuals (NFKC confusables, combining-mark/phrase bypasses, benign false-positive risk, replay cost accounting, old failed recording rows) are recorded in `docs/open-questions.md` Q-109; the full threat model is M6-03 and CI cassette budget/gate is M6-05. The roadmap box is ticked on the implementation, test, and review evidence; a later docs-only commit does not change the reviewed code.
 
 ### M6-03 · Threat model · S
 **Spec:** section 9 · **Needs:** M4-14
