@@ -46,6 +46,21 @@
 // exactly; zero or multiple reconstructions fail closed. The production
 // matcher still runs for every scope so matched rows and match_runs exist.
 //
+// # Pinned-world deterministic ids (Q-53)
+//
+// A cassette key hashes the full LLM request, so every DB UUID that reaches the
+// seed user message or a model-visible tool result must be stable across
+// clones. loadWorld derives deterministic UUIDv5-style ids from the dataset
+// seed and each row's natural key (pinned_ids.go), using optional preassigned
+// id seams where production tables otherwise default to gen_random_uuid():
+// ledger entries, settlement batches, external records, statement balances,
+// match runs, breaks and cases. Scope ids keep the original deterministicScopeID
+// derivation so committed truth signatures are unchanged. The eval runner also
+// pins agent run ids (agent.DeterministicRunID), the untrusted wrapper token,
+// and proposal ids (PinnedProposalID) through additive optional seams so record
+// and cassette replay hash identically. Non-eval callers leave every seam at
+// its empty/nil default and keep database-generated UUIDs.
+//
 // # Naming and cleanup
 //
 // Template: recon_eval_template (overridable through Options.Template).

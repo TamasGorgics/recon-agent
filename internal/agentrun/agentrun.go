@@ -64,8 +64,12 @@ type Deps struct {
 	Client    llm.Client
 	Cases     *cases.Service
 	NewRunID  func(caseID string) (string, error)
-	WorkerID  string
-	LeaseTTL  time.Duration
+	// NewProposalID optionally supplies the client-side proposal UUID for a
+	// case. Nil keeps the production crypto/rand generator; eval replay sets it
+	// to pin proposal ids.
+	NewProposalID func(caseID string) (string, error)
+	WorkerID      string
+	LeaseTTL      time.Duration
 	// Telemetry is optional. Nil keeps CLI/gate runs untraced.
 	Telemetry *telemetry.Provider
 }
@@ -216,6 +220,12 @@ func Run(ctx context.Context, opts Options, deps Deps) (Report, error) {
 		}
 	}
 
+	var proposalID func() (string, error)
+	if deps.NewProposalID != nil {
+		caseID := opts.CaseID
+		proposalID = func() (string, error) { return deps.NewProposalID(caseID) }
+	}
+
 	runnerConfig := deps.Config
 	runnerConfig.Agent = agentConfig
 	runner, err := agent.NewProductionRunner(agent.SetupDeps{
@@ -227,6 +237,7 @@ func Run(ctx context.Context, opts Options, deps Deps) (Report, error) {
 		Config:          runnerConfig,
 		UntrustedFields: runnerConfig.ConfiguredUntrustedFields(),
 		NewRunID:        newRunID,
+		NewProposalID:   proposalID,
 		Logger:          deps.Logger,
 		Telemetry:       deps.Telemetry,
 	})

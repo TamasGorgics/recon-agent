@@ -34,6 +34,13 @@ type LoadOptions struct {
 	Actor   audit.Actor
 	Sources config.IngestConfig
 	Ledger  config.LedgerConfig
+	// PinnedEntryIDs optionally preassigns each ledger entry UUID from its
+	// transaction ID and zero-based line index. Nil keeps database defaults;
+	// the eval sandbox's pinned-world loader sets it.
+	PinnedEntryIDs func(txnID string, lineIndex int) string
+	// PinnedIngestIDs optionally preassigns settlement batch, external record,
+	// and statement balance UUIDs. Nil keeps database defaults.
+	PinnedIngestIDs ingest.IDGenerator
 }
 
 // LoadResult reports what one load did. A quarantined batch is a load outcome,
@@ -208,7 +215,7 @@ func loadTransactions(ctx context.Context, opts LoadOptions, document LedgerDocu
 	service := ledger.NewService(opts.Clock, opts.Ledger)
 	err = db.WithTx(ctx, opts.DB, pgx.TxOptions{}, func(ctx context.Context, tx pgx.Tx) error {
 		for _, transaction := range document.Transactions {
-			request, err := postRequest(transaction, accountIDs, opts.Actor)
+			request, err := postRequest(transaction, accountIDs, opts.Actor, opts.PinnedEntryIDs)
 			if err != nil {
 				return err
 			}
@@ -230,7 +237,8 @@ func loadTransactions(ctx context.Context, opts LoadOptions, document LedgerDocu
 	return posted, replayed, nil
 }
 
-func postRequest(transaction Transaction, accountIDs map[string]string, actor audit.Actor) (ledger.PostRequest, error) {
+func postRequest(transaction Transaction, accountIDs map[string]string, actor audit.Actor,
+	entryID func(txnID string, lineIndex int) string) (ledger.PostRequest, error) {
 	valueDate, err := time.ParseInLocation(dateLayout, transaction.ValueDate, time.UTC)
 	if err != nil {
 		return ledger.PostRequest{}, fmt.Errorf("synth: transaction %s value_date: %w", transaction.ID, err)
@@ -244,20 +252,24 @@ func postRequest(transaction Transaction, accountIDs map[string]string, actor au
 		return ledger.PostRequest{}, fmt.Errorf("synth: transaction %s booked_at: %w", transaction.ID, err)
 	}
 	lines := make([]ledger.Line, 0, len(transaction.Lines))
-	for _, line := range transaction.Lines {
+	for i, line := range transaction.Lines {
 		accountID, ok := accountIDs[line.AccountCode]
 		if !ok {
 			return ledger.PostRequest{}, fmt.Errorf("synth: transaction %s references unknown account %q",
 				transaction.ID, line.AccountCode)
 		}
-		lines = append(lines, ledger.Line{
+		entry := ledger.Line{
 			AccountID:   accountID,
 			Direction:   ledger.Direction(line.Direction),
 			AmountMinor: line.AmountMinor,
 			Currency:    line.Currency,
 			ExternalRef: line.ExternalRef,
 			Metadata:    line.Metadata,
-		})
+		}
+		if entryID != nil {
+			entry.ID = entryID(transaction.ID, i)
+		}
+		lines = append(lines, entry)
 	}
 	return ledger.PostRequest{
 		IdempotencyKey: transaction.IdempotencyKey,
@@ -279,6 +291,7 @@ func loadFiles(ctx context.Context, opts LoadOptions, result *LoadResult) error 
 		Clock:   opts.Clock,
 		Actor:   opts.Actor,
 		Sources: sources,
+		IDs:     opts.PinnedIngestIDs,
 	})
 	if err != nil {
 		return fmt.Errorf("synth: create ingester: %w", err)

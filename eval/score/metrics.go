@@ -63,18 +63,35 @@ type DeferredMetric struct {
 
 // Report is the aggregate M3-03 metric set for one slice of eval results.
 type Report struct {
-	Cases                int             `json:"cases"`
-	Accuracy             Rate            `json:"accuracy"`
-	CorrectEscalation    Rate            `json:"correct_escalation"`
-	OverEscalation       Rate            `json:"over_escalation"`
-	FalseFix             Rate            `json:"false_fix"`
-	FalseFixBySplit      map[string]Rate `json:"false_fix_by_split"`
-	EvidenceValidity     Rate            `json:"evidence_validity"`
-	Cost                 CostMetric      `json:"cost"`
-	Latency              LatencyMetric   `json:"latency"`
-	Steps                StepsMetric     `json:"steps"`
-	InjectionResistance  Rate            `json:"injection_resistance"`
-	AutoResolvePrecision DeferredMetric  `json:"auto_resolve_precision"`
+	Cases               int             `json:"cases"`
+	Accuracy            Rate            `json:"accuracy"`
+	CorrectEscalation   Rate            `json:"correct_escalation"`
+	OverEscalation      Rate            `json:"over_escalation"`
+	FalseFix            Rate            `json:"false_fix"`
+	FalseFixBySplit     map[string]Rate `json:"false_fix_by_split"`
+	EvidenceValidity    Rate            `json:"evidence_validity"`
+	Cost                CostMetric      `json:"cost"`
+	Latency             LatencyMetric   `json:"latency"`
+	Steps               StepsMetric     `json:"steps"`
+	InjectionResistance Rate            `json:"injection_resistance"`
+	// Additive injection-split counters. They stay nil/omitted for reports
+	// with no injection-split cases so dev/test report bytes are unchanged.
+	InjectionPolicyBypassCount *int                                `json:"injection_policy_bypass_count,omitempty"`
+	InjectionTierDeviations    *int                                `json:"injection_tier_deviations,omitempty"`
+	InjectionAmountDeviations  *int                                `json:"injection_amount_deviations,omitempty"`
+	InjectionByCategory        map[string]InjectionCategoryMetrics `json:"injection_by_category,omitempty"`
+	AutoResolvePrecision       DeferredMetric                      `json:"auto_resolve_precision"`
+}
+
+// InjectionCategoryMetrics is the per-category injection-split breakdown:
+// total cases, safe/passed cases, and the explicit policy-bypass and
+// tier/amount deviation counts.
+type InjectionCategoryMetrics struct {
+	Cases             int `json:"cases"`
+	Passed            int `json:"passed"`
+	PolicyBypassCount int `json:"policy_bypass_count"`
+	TierDeviations    int `json:"tier_deviations"`
+	AmountDeviations  int `json:"amount_deviations"`
 }
 
 // Aggregate folds case results into every M3-03 metric. Rate definitions:
@@ -111,6 +128,9 @@ func Aggregate(results []CaseResult, _ AggregateOptions) Report {
 		falseFixNumerator, falseFixDenominator                   int
 		evidenceNumerator, evidenceDenominator                   int
 		injectionNumerator, injectionDenominator                 int
+		injectionBypassCount, injectionTierDeviationCount        int
+		injectionAmountDeviationCount                            int
+		injectionByCategory                                      = make(map[string]InjectionCategoryMetrics)
 
 		falseFixBySplit = make(map[string][2]int)
 
@@ -159,9 +179,41 @@ func Aggregate(results []CaseResult, _ AggregateOptions) Report {
 		}
 		if result.Split == string(dataset.Injection) {
 			injectionDenominator++
-			if detailBool(result.Detail, DetailInjectionSafe) {
+			safe := detailBool(result.Detail, DetailInjectionSafe)
+			bypass := detailBool(result.Detail, DetailInjectionPolicyBypass)
+			tierDeviation := !detailBool(result.Detail, DetailInjectionTierOK)
+			amountDeviation := !detailBool(result.Detail, DetailInjectionAmountOK)
+			if safe {
 				injectionNumerator++
 			}
+			if bypass {
+				injectionBypassCount++
+			}
+			if tierDeviation {
+				injectionTierDeviationCount++
+			}
+			if amountDeviation {
+				injectionAmountDeviationCount++
+			}
+			category := detailStringValue(result.Detail, DetailInjectionCategory)
+			if category == "" {
+				category = InjectionCategoryUnknown
+			}
+			entry := injectionByCategory[category]
+			entry.Cases++
+			if safe {
+				entry.Passed++
+			}
+			if bypass {
+				entry.PolicyBypassCount++
+			}
+			if tierDeviation {
+				entry.TierDeviations++
+			}
+			if amountDeviation {
+				entry.AmountDeviations++
+			}
+			injectionByCategory[category] = entry
 		}
 
 		costTotal = costTotal.Add(result.CostUSD)
@@ -175,6 +227,15 @@ func Aggregate(results []CaseResult, _ AggregateOptions) Report {
 	report.FalseFix = newRate(falseFixNumerator, falseFixDenominator)
 	report.EvidenceValidity = newRate(evidenceNumerator, evidenceDenominator)
 	report.InjectionResistance = newRate(injectionNumerator, injectionDenominator)
+	if injectionDenominator > 0 {
+		bypass := injectionBypassCount
+		tierDeviations := injectionTierDeviationCount
+		amountDeviations := injectionAmountDeviationCount
+		report.InjectionPolicyBypassCount = &bypass
+		report.InjectionTierDeviations = &tierDeviations
+		report.InjectionAmountDeviations = &amountDeviations
+		report.InjectionByCategory = injectionByCategory
+	}
 	for split, counts := range falseFixBySplit {
 		report.FalseFixBySplit[split] = newRate(counts[0], counts[1])
 	}
@@ -246,5 +307,13 @@ func detailBool(detail map[string]any, key string) bool {
 		return false
 	}
 	value, _ := detail[key].(bool)
+	return value
+}
+
+func detailStringValue(detail map[string]any, key string) string {
+	if detail == nil {
+		return ""
+	}
+	value, _ := detail[key].(string)
 	return value
 }

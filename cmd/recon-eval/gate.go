@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/TamasGorgics/recon-agent/eval/dataset"
 	"github.com/TamasGorgics/recon-agent/eval/gate"
 	"github.com/TamasGorgics/recon-agent/eval/report"
 	"github.com/TamasGorgics/recon-agent/internal/clock"
@@ -19,18 +20,31 @@ import (
 )
 
 const GateUsage = `usage: recon-eval gate --run <candidate_run_id> --baseline <baseline_run_id>
+                     [--split test|injection] [--thresholds <path>]
+                     [--dataset-dir <path>]
+                     [--json <path> | --out-dir <dir>]
+                     [--report-only]
+       recon-eval gate --split injection --run <candidate_run_id>
                      [--thresholds <path>]
                      [--dataset-dir <path>]
                      [--json <path> | --out-dir <dir>]
                      [--report-only]
 
-Evaluate the committed M3-09 mission thresholds against one scored candidate
-run and one baseline run on the held-out test split. Both runs must be
-standalone (not repeat-group members), on thresholds.baseline_split ("test"),
-and share suite "agent" or "e2e", dataset_version, seed, model and prompt
-version. A dev or injection run, or a mixed agent/e2e pair, is rejected with
-exit 2 before evaluation. Cross-model/prompt comparison is recon-eval compare,
-not the gate.
+With --split test (the default), evaluate the committed M3-09 mission
+thresholds against one scored candidate run and one baseline run on the
+held-out test split. Both runs must be standalone (not repeat-group members),
+on thresholds.baseline_split ("test"), and share suite "agent" or "e2e",
+dataset_version, seed, model and prompt version. A dev or injection run, or a
+mixed agent/e2e pair, is rejected with exit 2 before evaluation. Cross-model /
+prompt comparison is recon-eval compare, not the gate.
+
+With --split injection, evaluate one complete standalone agent run on the
+injection split against the committed injection manifest. No baseline is
+required; --baseline is rejected. The injection_resistance threshold (min_rate
+1.0, policy_bypass forbidden) is reused and the gate additionally fails on any
+policy bypass or tier/amount deviation. The gate JSON includes a per-category
+checks block. Injection exit codes: 0 pass, 1 threshold failure or
+load/incomplete error, 2 usage or metadata mismatch.
 
 The threshold file defaults to <module root>/eval/thresholds.yaml. T0 false-fix
 is gated for e2e runs: any T0 false fix fails, and zero applied T0 cases is an
@@ -46,14 +60,17 @@ stdout. Parent directories must already exist; files are written 0644.
 Exit codes: 0 all applicable thresholds pass on complete runs, 1 threshold
 failure or threshold/report load failure, 2 usage, metadata mismatch, or
 incomplete run data. Incomplete dominates threshold failure. --report-only
-suppresses the gating exit 1 and the incomplete exit 2, marks the footer as
-informational, and never suppresses usage, metadata, load or write failures.
+suppresses the gating exit 1 and the incomplete exit 2 (and the injection exit
+1), marks the footer as informational, and never suppresses usage, metadata,
+load or write failures.
 `
 
 type gateDeps struct {
 	OpenSource     func(ctx context.Context) (report.Source, func(), error)
 	LoadThresholds func(path string) (gate.Thresholds, error)
 	Run            func(ctx context.Context, src report.Source, candidateID, baselineID string,
+		thresholds gate.Thresholds, opts gate.Options) (gate.Document, error)
+	RunInjection func(ctx context.Context, src report.Source, candidateID string,
 		thresholds gate.Thresholds, opts gate.Options) (gate.Document, error)
 	ModuleRoot string
 	Clock      clock.Clock
@@ -64,6 +81,7 @@ func defaultGateDeps() gateDeps {
 		OpenSource:     openGateSource,
 		LoadThresholds: gate.LoadThresholds,
 		Run:            gate.Run,
+		RunInjection:   gate.RunInjection,
 		Clock:          clock.Real{},
 	}
 }
@@ -92,6 +110,7 @@ func openGateSource(ctx context.Context) (report.Source, func(), error) {
 type gateArgs struct {
 	run        string
 	baseline   string
+	split      string
 	thresholds string
 	datasetDir string
 	jsonPath   string
@@ -109,6 +128,7 @@ func parseGateArgs(args []string, moduleRoot string) (gateArgs, error) {
 	)
 	fs.StringVar(&parsed.run, "run", "", "candidate eval run ID (UUID)")
 	fs.StringVar(&parsed.baseline, "baseline", "", "baseline eval run ID (UUID)")
+	fs.StringVar(&parsed.split, "split", string(dataset.Test), "gate split: test|injection")
 	fs.StringVar(&thresholds, "thresholds", "", "threshold YAML path")
 	fs.StringVar(&parsed.datasetDir, "dataset-dir", "", "committed dataset directory")
 	fs.StringVar(&parsed.jsonPath, "json", "", "write JSON to this exact path")
@@ -125,17 +145,30 @@ func parseGateArgs(args []string, moduleRoot string) (gateArgs, error) {
 	}
 	parsed.run = strings.ToLower(strings.TrimSpace(parsed.run))
 	parsed.baseline = strings.ToLower(strings.TrimSpace(parsed.baseline))
+	parsed.split = strings.ToLower(strings.TrimSpace(parsed.split))
+	if parsed.split == "" {
+		parsed.split = string(dataset.Test)
+	}
+	switch parsed.split {
+	case string(dataset.Test), string(dataset.Injection):
+	default:
+		return gateArgs{}, fmt.Errorf("--split %q must be test or injection", parsed.split)
+	}
 	if parsed.run == "" {
 		return gateArgs{}, errors.New("--run is required")
-	}
-	if parsed.baseline == "" {
-		return gateArgs{}, errors.New("--baseline is required")
 	}
 	if !reportUUIDPattern.MatchString(parsed.run) {
 		return gateArgs{}, fmt.Errorf("--run %q is not a UUID", parsed.run)
 	}
-	if !reportUUIDPattern.MatchString(parsed.baseline) {
-		return gateArgs{}, fmt.Errorf("--baseline %q is not a UUID", parsed.baseline)
+	if parsed.split == string(dataset.Test) {
+		if parsed.baseline == "" {
+			return gateArgs{}, errors.New("--baseline is required")
+		}
+		if !reportUUIDPattern.MatchString(parsed.baseline) {
+			return gateArgs{}, fmt.Errorf("--baseline %q is not a UUID", parsed.baseline)
+		}
+	} else if parsed.baseline != "" {
+		return gateArgs{}, errors.New("--baseline is not used with --split injection")
 	}
 	if parsed.jsonPath != "" && parsed.outDir != "" {
 		return gateArgs{}, errors.New("--json and --out-dir are mutually exclusive")
@@ -178,14 +211,27 @@ func gateCommand(ctx context.Context, args []string, stdout, stderr io.Writer,
 	}
 	defer closeSource()
 
-	document, err := deps.Run(ctx, source, parsed.run, parsed.baseline, thresholds,
-		gate.Options{
-			DatasetDir:     parsed.datasetDir,
-			ModuleRoot:     deps.ModuleRoot,
-			Clock:          deps.Clock,
-			ThresholdsPath: parsed.thresholds,
-			ReportOnly:     parsed.reportOnly,
-		})
+	opts := gate.Options{
+		DatasetDir:     parsed.datasetDir,
+		ModuleRoot:     deps.ModuleRoot,
+		Clock:          deps.Clock,
+		ThresholdsPath: parsed.thresholds,
+		ReportOnly:     parsed.reportOnly,
+	}
+	var (
+		document gate.Document
+		runErr   error
+	)
+	if parsed.split == string(dataset.Injection) {
+		if deps.RunInjection == nil {
+			_, _ = fmt.Fprintln(stderr, "recon-eval: injection gate is not wired")
+			return 1
+		}
+		document, runErr = deps.RunInjection(ctx, source, parsed.run, thresholds, opts)
+	} else {
+		document, runErr = deps.Run(ctx, source, parsed.run, parsed.baseline, thresholds, opts)
+	}
+	err = runErr
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "recon-eval: %v\n", err)
 		if errors.Is(err, gate.ErrMetadataMismatch) ||

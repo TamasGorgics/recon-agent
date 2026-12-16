@@ -27,14 +27,17 @@ func loadScope(ctx context.Context, tx pgx.Tx, scopeID string) (Scope, error) {
 	return scope, nil
 }
 
-// insertRun records a running match run before any pass executes.
-func insertRun(ctx context.Context, tx pgx.Tx, scopeID string, startedAt time.Time, configHash string) (string, error) {
+// insertRun records a running match run before any pass executes. A non-empty
+// preassignedID pins the row UUID; empty keeps the database default.
+func insertRun(ctx context.Context, tx pgx.Tx, scopeID string, startedAt time.Time,
+	configHash, preassignedID string) (string, error) {
 	var runID string
 	if err := tx.QueryRow(ctx,
-		`INSERT INTO match_runs (scope_id, started_at, status, stats, config_hash)
-		 VALUES ($1::uuid, $2, 'running', '{}'::jsonb, $3)
+		`INSERT INTO match_runs (id, scope_id, started_at, status, stats, config_hash)
+		 VALUES (COALESCE(NULLIF($1::text, '')::uuid, gen_random_uuid()),
+		         $2::uuid, $3, 'running', '{}'::jsonb, $4)
 		 RETURNING id::text`,
-		scopeID, startedAt, configHash).Scan(&runID); err != nil {
+		preassignedID, scopeID, startedAt, configHash).Scan(&runID); err != nil {
 		return "", fmt.Errorf("match: insert match run: %w", err)
 	}
 	return runID, nil

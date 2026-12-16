@@ -91,6 +91,9 @@ type Options struct {
 type RunRequest struct {
 	ScopeID string
 	Window  Window
+	// PreassignedRunID optionally pins the match_runs UUID. Empty keeps the
+	// database default; the eval sandbox uses it for deterministic clones.
+	PreassignedRunID string
 }
 
 // RunStats is stored in match_runs.stats and in the per-run audit summary.
@@ -197,7 +200,7 @@ func (e *Engine) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 			return err
 		}
 		source = scope.Source
-		runID, err := insertRun(ctx, tx, scope.ID, now, e.configHash)
+		runID, err := insertRun(ctx, tx, scope.ID, now, e.configHash, req.PreassignedRunID)
 		if err != nil {
 			return err
 		}

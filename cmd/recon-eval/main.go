@@ -45,11 +45,15 @@ Commands:
   compare          compare two scored runs and flag gating regressions
                    usage: recon-eval compare <runA> <runB> [--report-only]
                           [--dataset-dir <path>] [--json <path>|--out-dir <dir>]
-  gate             evaluate the M3-09 mission thresholds for two held-out test runs
+  gate             evaluate the M3-09 mission thresholds for two held-out test runs,
+                   or the injection threshold for one standalone injection run
                    usage: recon-eval gate --run <candidate_run_id>
-                          --baseline <baseline_run_id> [--thresholds <path>]
-                          [--dataset-dir <path>] [--json <path>|--out-dir <dir>]
-                          [--report-only]
+                          --baseline <baseline_run_id> [--split test|injection]
+                          [--thresholds <path>] [--dataset-dir <path>]
+                          [--json <path>|--out-dir <dir>] [--report-only]
+                          recon-eval gate --split injection --run <candidate_run_id>
+                          [--thresholds <path>] [--dataset-dir <path>]
+                          [--json <path>|--out-dir <dir>] [--report-only]
   help             print this help
 
 Environment:

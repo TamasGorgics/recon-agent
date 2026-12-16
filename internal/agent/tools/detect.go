@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"log/slog"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/TamasGorgics/recon-agent/internal/agent/untrusted"
 )
 
@@ -17,6 +19,11 @@ import (
 // scanned. The `raw` payload is attacker-controlled, so an `untrusted_fields`
 // array inside it is never treated as metadata; it can only be scanned when the
 // owning record declares the same name.
+//
+// Each declared value is sanitized and scanned as today. When NFKC folding of
+// the sanitized text differs, that folded copy is scanned too and its codes are
+// unioned; folding is detection-only and never rewrites stored, logged, or
+// tool-output text.
 //
 // Row-cap truncation keeps data and is still scanned. Only the size-cap
 // envelope, which replaces data with an omission marker, has nothing to scan.
@@ -58,8 +65,14 @@ func detectEnvelopeFlags(envelope []byte) (flags []string) {
 
 	var codes []string
 	walkUntrusted(data, func(value string) {
-		for _, flag := range untrusted.Suspicious(untrusted.Sanitize(value)) {
+		sanitized := untrusted.Sanitize(value)
+		for _, flag := range untrusted.Suspicious(sanitized) {
 			codes = append(codes, flag.Code)
+		}
+		if folded := norm.NFKC.String(sanitized); folded != sanitized {
+			for _, flag := range untrusted.Suspicious(folded) {
+				codes = append(codes, flag.Code)
+			}
 		}
 	})
 	return SortedUnique(codes)

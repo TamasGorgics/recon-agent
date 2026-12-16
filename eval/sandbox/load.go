@@ -103,13 +103,16 @@ func (s *Sandbox) loadWorld(ctx context.Context, ds *dataset.Dataset, load LoadO
 		return fmt.Errorf("sandbox: write temp world: %w", err)
 	}
 
+	pins := newPinnedWorld(ds.Manifest.Seed)
 	if _, err := synth.Load(ctx, synth.LoadOptions{
-		Dir:     dir,
-		DB:      s.Admin,
-		Clock:   loadClock,
-		Actor:   actor,
-		Sources: config.IngestConfig{Sources: load.Config.Sources},
-		Ledger:  load.Config.Ledger,
+		Dir:             dir,
+		DB:              s.Admin,
+		Clock:           loadClock,
+		Actor:           actor,
+		Sources:         config.IngestConfig{Sources: load.Config.Sources},
+		Ledger:          load.Config.Ledger,
+		PinnedEntryIDs:  pins.entryID,
+		PinnedIngestIDs: pins,
 	}); err != nil {
 		return fmt.Errorf("sandbox: load generated world: %w", err)
 	}
@@ -123,12 +126,12 @@ func (s *Sandbox) loadWorld(ctx context.Context, ds *dataset.Dataset, load LoadO
 		return err
 	}
 
-	runIDs, breakIndex, err := s.runMatcher(ctx, load, loadClock, scopes)
+	runIDs, breakIndex, err := s.runMatcher(ctx, load, loadClock, scopes, pins)
 	if err != nil {
 		return err
 	}
 
-	refs, truthByID, err := s.createCases(ctx, ds, loadClock, scopes, runIDs, breakIndex)
+	refs, truthByID, err := s.createCases(ctx, ds, loadClock, scopes, runIDs, breakIndex, pins)
 	if err != nil {
 		return err
 	}
@@ -233,7 +236,7 @@ func (s *Sandbox) pinScopeIDs(ctx context.Context, seed int64, scopes []scopeRow
 }
 
 func (s *Sandbox) runMatcher(ctx context.Context, load LoadOptions, loadClock clock.Clock,
-	scopes []scopeRow) (map[string]string, map[string][]match.BreakCandidate, error) {
+	scopes []scopeRow, pins *pinnedWorld) (map[string]string, map[string][]match.BreakCandidate, error) {
 	base, err := time.ParseInLocation("2006-01-02", load.Config.Synth.BaseDate, time.UTC)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: synth base date %q: %v", ErrInvalidLoad,
@@ -260,7 +263,11 @@ func (s *Sandbox) runMatcher(ctx context.Context, load LoadOptions, loadClock cl
 	runIDs := make(map[string]string, len(scopes))
 	breakIndex := make(map[string][]match.BreakCandidate)
 	for _, scope := range scopes {
-		result, err := engine.Run(ctx, match.RunRequest{ScopeID: scope.ID, Window: window})
+		result, err := engine.Run(ctx, match.RunRequest{
+			ScopeID:          scope.ID,
+			Window:           window,
+			PreassignedRunID: pins.matchRunID(scope.ID),
+		})
 		if err != nil {
 			return nil, nil, fmt.Errorf("sandbox: match scope %s/%s: %w",
 				scope.Source, scope.Currency, err)
@@ -275,7 +282,7 @@ func (s *Sandbox) runMatcher(ctx context.Context, load LoadOptions, loadClock cl
 
 func (s *Sandbox) createCases(ctx context.Context, ds *dataset.Dataset, loadClock clock.Clock,
 	scopes []scopeRow, runIDs map[string]string,
-	breakIndex map[string][]match.BreakCandidate) ([]CaseRef, map[string]dataset.ScenarioTruth, error) {
+	breakIndex map[string][]match.BreakCandidate, pins *pinnedWorld) ([]CaseRef, map[string]dataset.ScenarioTruth, error) {
 	caseActor, err := audit.SystemActor("cases")
 	if err != nil {
 		return nil, nil, fmt.Errorf("sandbox: build cases actor: %w", err)
@@ -329,9 +336,11 @@ func (s *Sandbox) createCases(ctx context.Context, ds *dataset.Dataset, loadCloc
 					ErrInvalidLoad, truth.ScenarioID, candidate.ScopeID)
 			}
 			result, err := service.CreateBreaks(ctx, cases.CreateBreaksRequest{
-				ScopeID:    candidate.ScopeID,
-				MatchRunID: runID,
-				Breaks:     []match.BreakCandidate{candidate},
+				ScopeID:            candidate.ScopeID,
+				MatchRunID:         runID,
+				Breaks:             []match.BreakCandidate{candidate},
+				PreassignedBreakID: pins.breakID(candidate.Signature()),
+				PreassignedCaseID:  pins.caseID(truth.ScenarioID),
 			})
 			if err != nil {
 				return nil, nil, fmt.Errorf("sandbox: create case for scenario %s: %w",
@@ -365,9 +374,11 @@ func (s *Sandbox) createCases(ctx context.Context, ds *dataset.Dataset, loadCloc
 					ErrInvalidLoad, truth.ScenarioID, candidate.ScopeID)
 			}
 			result, err := service.CreateBreaks(ctx, cases.CreateBreaksRequest{
-				ScopeID:    candidate.ScopeID,
-				MatchRunID: runID,
-				Breaks:     []match.BreakCandidate{candidate},
+				ScopeID:            candidate.ScopeID,
+				MatchRunID:         runID,
+				Breaks:             []match.BreakCandidate{candidate},
+				PreassignedBreakID: pins.breakID(candidate.Signature()),
+				PreassignedCaseID:  pins.caseID(truth.ScenarioID),
 			})
 			if err != nil {
 				return nil, nil, fmt.Errorf("sandbox: create synthetic case for scenario %s: %w",

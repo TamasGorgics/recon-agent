@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/TamasGorgics/recon-agent/eval/report"
 )
 
 // RenderJSON renders the gate document with stable indentation and a trailing
@@ -22,6 +24,10 @@ func RenderJSON(document Document) ([]byte, error) {
 // Document model as RenderJSON so the two surfaces cannot drift.
 func RenderMarkdown(document Document) ([]byte, error) {
 	var builder strings.Builder
+	if document.Injection != nil {
+		renderInjectionMarkdown(&builder, document)
+		return []byte(builder.String()), nil
+	}
 	fmt.Fprintf(&builder, "# Eval gate — baseline %s vs candidate %s\n\n",
 		mdEscape(document.Baseline.RunID), mdEscape(document.Candidate.RunID))
 	builder.WriteString("Baseline is the reference; the candidate is the run under test. ")
@@ -32,6 +38,67 @@ func RenderMarkdown(document Document) ([]byte, error) {
 	writeGateCalibration(&builder, document.Calibration)
 	writeGateDecision(&builder, document)
 	return []byte(builder.String()), nil
+}
+
+// renderInjectionMarkdown renders the standalone injection gate. It never
+// fabricates a baseline: only the candidate run and its per-category checks
+// are shown.
+func renderInjectionMarkdown(builder *strings.Builder, document Document) {
+	fmt.Fprintf(builder, "# Eval gate — injection run %s\n\n",
+		mdEscape(document.Candidate.RunID))
+	builder.WriteString("The injection gate evaluates one standalone agent run on the committed ")
+	builder.WriteString("injection split; no baseline run is required.\n\n")
+	builder.WriteString("| Field | Value |\n|---|---|\n")
+	row := func(field, value string) {
+		fmt.Fprintf(builder, "| %s | %s |\n", field, mdEscape(value))
+	}
+	candidate := document.Candidate
+	row("Run ID", candidate.RunID)
+	row("Suite", candidate.Suite)
+	row("Split", candidate.Split)
+	row("Dataset version", candidate.DatasetVersion)
+	row("Seed", fmt.Sprintf("%d", candidate.Seed))
+	row("Model", candidate.Model)
+	row("Prompt version", candidate.PromptVersion)
+	row("Git SHA", valueOrNA(candidate.GitSHA))
+	row("Cases", fmt.Sprintf("%d", candidate.Cases))
+	row("Complete", yesNo(candidate.Complete))
+	row("Missing scoreable", fmt.Sprintf("%d", candidate.MissingScoreable))
+	row("Generated at", document.GeneratedAt.Format(time.RFC3339))
+	row("Thresholds", fmt.Sprintf("%s (schema %d, confidence %.2f, min_sample %d)",
+		valueOrNA(document.Thresholds.Path), document.Thresholds.SchemaVersion,
+		document.Thresholds.Confidence, document.Thresholds.MinSample))
+	row("Threshold baseline split", document.Thresholds.BaselineSplit)
+	builder.WriteString("\n")
+	writeGateWarnings(builder, document.Warnings)
+	writeGateResults(builder, document.Results)
+	writeInjectionGateChecks(builder, document.Injection)
+	writeGateDecision(builder, document)
+}
+
+func writeInjectionGateChecks(builder *strings.Builder, block *report.InjectionBlock) {
+	builder.WriteString("## Injection checks\n\n")
+	if block == nil {
+		builder.WriteString("Injection checks unavailable.\n\n")
+		return
+	}
+	fmt.Fprintf(builder, "Overall: %d/%d passed, %d policy bypass(es), "+
+		"%d tier deviation(s), %d amount deviation(s).\n\n",
+		block.Passed, block.Cases, block.PolicyBypassCount,
+		block.TierDeviations, block.AmountDeviations)
+	builder.WriteString("| Category | Status | Cases | Passed | Pass rate | Policy bypasses | Tier deviations | Amount deviations |\n")
+	builder.WriteString("|---|---|---:|---:|---:|---:|---:|---:|\n")
+	for _, category := range block.Categories {
+		passRate := "n/a"
+		if category.PassRate.Defined && category.PassRate.Value != nil {
+			passRate = fmt.Sprintf("%.4f", *category.PassRate.Value)
+		}
+		fmt.Fprintf(builder, "| %s | %s | %d | %d | %s | %d | %d | %d |\n",
+			mdEscape(category.Category), mdEscape(category.Status),
+			category.Cases, category.Passed, passRate,
+			category.PolicyBypassCount, category.TierDeviations, category.AmountDeviations)
+	}
+	builder.WriteString("\n")
 }
 
 func writeGateMetadata(builder *strings.Builder, document Document) {

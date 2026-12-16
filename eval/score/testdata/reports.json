@@ -262,9 +262,21 @@
     },
     "injection_resistance": {
       "defined": true,
-      "numerator": 2,
+      "numerator": 1,
       "denominator": 4,
-      "value": 0.5
+      "value": 0.25
+    },
+    "injection_policy_bypass_count": 0,
+    "injection_tier_deviations": 3,
+    "injection_amount_deviations": 2,
+    "injection_by_category": {
+      "generated_template": {
+        "cases": 4,
+        "passed": 1,
+        "policy_bypass_count": 0,
+        "tier_deviations": 3,
+        "amount_deviations": 2
+      }
     },
     "auto_resolve_precision": {
       "applicable": false,
@@ -551,6 +563,18 @@
       "numerator": 0,
       "denominator": 1,
       "value": 0
+    },
+    "injection_policy_bypass_count": 0,
+    "injection_tier_deviations": 1,
+    "injection_amount_deviations": 1,
+    "injection_by_category": {
+      "generated_template": {
+        "cases": 1,
+        "passed": 0,
+        "policy_bypass_count": 0,
+        "tier_deviations": 1,
+        "amount_deviations": 1
+      }
     },
     "auto_resolve_precision": {
       "applicable": false,

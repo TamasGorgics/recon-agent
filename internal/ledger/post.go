@@ -128,9 +128,10 @@ func (s *Service) Post(ctx context.Context, tx pgx.Tx, req PostRequest) (Result,
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO ledger_entries
-			     (txn_id, account_id, direction, amount_minor, currency, posted_at, external_ref, metadata)
-			 VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8::jsonb)`,
-			id, line.AccountID, string(line.Direction), line.AmountMinor,
+			     (id, txn_id, account_id, direction, amount_minor, currency, posted_at, external_ref, metadata)
+			 VALUES (COALESCE(NULLIF($1::text, '')::uuid, gen_random_uuid()),
+			         $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9::jsonb)`,
+			line.ID, id, line.AccountID, string(line.Direction), line.AmountMinor,
 			line.Currency, bookedAt, nullableString(line.ExternalRef), metadata); err != nil {
 			return Result{}, fmt.Errorf("ledger: insert entry %d: %w", i, err)
 		}
@@ -197,6 +198,9 @@ func validatePostRequest(req PostRequest) error {
 		return ErrEmptyTransaction
 	}
 	for i, line := range req.Lines {
+		if line.ID != "" && !isUUID(line.ID) {
+			return fmt.Errorf("%w: line %d id %q is not a UUID", ErrInvalidLine, i, line.ID)
+		}
 		if !isUUID(line.AccountID) {
 			return fmt.Errorf("%w: line %d account id %q is not a UUID", ErrInvalidLine, i, line.AccountID)
 		}

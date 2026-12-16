@@ -77,6 +77,14 @@ func ApplyWithSources(dataset *synth.Dataset, cfg Config,
 // files.
 func ApplyWithInjectionTemplates(dataset *synth.Dataset, cfg Config,
 	sources map[string]config.SourceConfig, templates []injections.Template) (*Result, error) {
+	return applyWithOverlays(dataset, cfg, sources, templates, nil)
+}
+
+// applyWithOverlays is the shared apply/render path. Existing entry points
+// pass nil overlays, so their output bytes are unchanged.
+func applyWithOverlays(dataset *synth.Dataset, cfg Config,
+	sources map[string]config.SourceConfig, templates []injections.Template,
+	overlays []CorpusOverlay) (*Result, error) {
 	if dataset == nil {
 		return nil, fmt.Errorf("%w: dataset is required", ErrInvalidWorld)
 	}
@@ -106,6 +114,11 @@ func ApplyWithInjectionTemplates(dataset *synth.Dataset, cfg Config,
 	}
 	if err := applyNoise(world); err != nil {
 		return nil, err
+	}
+	if len(overlays) > 0 {
+		if err := applyCorpusOverlays(world, overlays); err != nil {
+			return nil, err
+		}
 	}
 	return world.render(cfg)
 }

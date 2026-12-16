@@ -28,6 +28,20 @@ const (
 	StatusQuarantined Status = "quarantined"
 )
 
+// IDGenerator optionally supplies preassigned UUIDs for ingested rows. Each
+// method returns the UUID for one natural key; an empty return keeps the
+// database default. It exists for the eval sandbox's pinned-world loader and
+// is nil for production callers.
+type IDGenerator interface {
+	// BatchID returns the settlement_batches UUID for source/fileHash.
+	BatchID(source, fileHash string) string
+	// ExternalRecordID returns the external_records UUID for source/record id.
+	ExternalRecordID(source, sourceRecordID string) string
+	// StatementBalanceID returns the statement_balances UUID for the batch and
+	// business date.
+	StatementBalanceID(batchID string, asOfDate time.Time) string
+}
+
 // Options configures an Ingester.
 type Options struct {
 	// DB starts the ingestion transaction. *pgxpool.Pool satisfies it.
@@ -38,6 +52,8 @@ type Options struct {
 	Actor audit.Actor
 	// Sources is the per-source calendar configuration (FIN-41).
 	Sources config.IngestConfig
+	// IDs optionally preassigns row UUIDs. Nil keeps database defaults.
+	IDs IDGenerator
 }
 
 // Ingester runs the ingestion pipeline: file-hash no-op, parse, FIN-50
@@ -48,6 +64,7 @@ type Ingester struct {
 	clock   clock.Clock
 	actor   audit.Actor
 	sources Sources
+	ids     IDGenerator
 }
 
 // New validates opts and builds the ingester.
@@ -70,6 +87,7 @@ func New(opts Options) (*Ingester, error) {
 		clock:   opts.Clock,
 		actor:   opts.Actor,
 		sources: sources,
+		ids:     opts.IDs,
 	}, nil
 }
 

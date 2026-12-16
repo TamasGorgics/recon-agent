@@ -16,6 +16,7 @@ func RenderMarkdown(report Report) ([]byte, error) {
 	writeWarnings(&builder, report.Warnings)
 	writeHeadline(&builder, report.Headline, report.E2E)
 	writeE2EPipeline(&builder, report.E2E)
+	writeInjectionSection(&builder, report.Injection)
 	writePartitionTable(&builder, "By failure mode", report.ByMode)
 	writePartitionTable(&builder, "By difficulty", report.ByDifficulty)
 	writeRepeats(&builder, report.Repeats)
