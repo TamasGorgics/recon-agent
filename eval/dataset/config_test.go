@@ -33,6 +33,9 @@ func TestDefaultConfigLocks(t *testing.T) {
 				t.Fatalf("seed/days/difficulty = %d/%d/%s, want %d/%d/%s",
 					cfg.Seed, cfg.Days, cfg.Difficulty, tc.seed, tc.days, tc.difficulty)
 			}
+			if cfg.Corpus != nil {
+				t.Fatalf("split %s corpus = %+v, want nil", tc.split, cfg.Corpus)
+			}
 			if cfg.Modes.Total != tc.total {
 				t.Fatalf("modes total = %d, want %d", cfg.Modes.Total, tc.total)
 			}
@@ -67,6 +70,15 @@ func TestDefaultConfigLocks(t *testing.T) {
 		if cfg.Modes.Total != 30 || len(cfg.Modes.Counts) != 1 ||
 			cfg.Modes.Counts[modes.InjectionMemo] != 30 {
 			t.Fatalf("injection mode mix = total %d counts %v", cfg.Modes.Total, cfg.Modes.Counts)
+		}
+		if cfg.Corpus == nil {
+			t.Fatal("injection DefaultConfig has nil corpus")
+		}
+		if len(cfg.Corpus.Scenarios) != 24 {
+			t.Fatalf("injection embedded corpus scenarios = %d, want 24", len(cfg.Corpus.Scenarios))
+		}
+		if err := cfg.Corpus.Validate(); err != nil {
+			t.Fatalf("injection embedded corpus invalid: %v", err)
 		}
 		assertLedgerAllowlist(t, cfg)
 	})
@@ -141,6 +153,26 @@ func TestConfigValidationRejectsInvalidValues(t *testing.T) {
 				t.Fatalf("error %q does not contain %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// covers: 11.4, 9
+func TestConfigValidationRejectsCorpusOutsideInjection(t *testing.T) {
+	dev, err := DefaultConfig(Dev)
+	if err != nil {
+		t.Fatalf("DefaultConfig(dev): %v", err)
+	}
+	injection, err := DefaultConfig(Injection)
+	if err != nil {
+		t.Fatalf("DefaultConfig(injection): %v", err)
+	}
+	dev.Corpus = injection.Corpus
+	err = dev.Validate()
+	if err == nil || !strings.Contains(err.Error(), "corpus") {
+		t.Fatalf("dev config with corpus error = %v, want corpus error", err)
+	}
+	if err := injection.Validate(); err != nil {
+		t.Fatalf("injection config with corpus rejected: %v", err)
 	}
 }
 

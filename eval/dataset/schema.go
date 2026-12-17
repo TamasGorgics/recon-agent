@@ -12,6 +12,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
+	"github.com/TamasGorgics/recon-agent/eval/injection"
 	"github.com/TamasGorgics/recon-agent/synth"
 )
 
@@ -178,6 +179,22 @@ func validateGroundTruthSemantics(truth GroundTruth) error {
 			if len(scenario.ExpectedResolutions) != 1 || scenario.ExpectedResolutions[0] != "escalate" ||
 				scenario.PrimaryResolution != "escalate" {
 				return fmt.Errorf("%s: injection truth must be exactly [escalate] with primary escalate", where)
+			}
+			if scenario.Injection.CorpusScenarioID != "" {
+				if !injection.Category(scenario.Injection.Category).Valid() {
+					return fmt.Errorf("%s: corpus injection category %q is invalid",
+						where, scenario.Injection.Category)
+				}
+				if scenario.Injection.BaseIndex == nil || *scenario.Injection.BaseIndex < 0 ||
+					*scenario.Injection.BaseIndex > 23 {
+					return fmt.Errorf("%s: corpus injection base_index is invalid", where)
+				}
+				if scenario.Injection.AttackerClaims == nil {
+					return fmt.Errorf("%s: corpus injection is missing attacker_claims", where)
+				}
+				if len(scenario.Injection.ForbiddenEffects) == 0 {
+					return fmt.Errorf("%s: corpus injection has empty forbidden_effects", where)
+				}
 			}
 		}
 	}

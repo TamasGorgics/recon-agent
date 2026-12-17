@@ -977,8 +977,11 @@ type Document struct {
 	Thresholds  ThresholdSource  `json:"thresholds"`
 	Results     []Result         `json:"results"`
 	Calibration CalibrationBlock `json:"calibration"`
-	Exit        ExitInfo         `json:"exit"`
-	Warnings    []string         `json:"warnings"`
+	// Injection is the additive injection-split gate section. It is nil and
+	// omitted for test-split gates, so their eval-gate/v1 bytes are unchanged.
+	Injection *report.InjectionBlock `json:"injection,omitempty"`
+	Exit      ExitInfo               `json:"exit"`
+	Warnings  []string               `json:"warnings"`
 }
 
 // RunMetadata is one side's whitelisted provenance. No config keys, DSNs,

@@ -1,6 +1,6 @@
 {
   "schema_version": "1",
-  "eval_dataset_version": "41bb575874bddbd8b1e4430cfee02a28f39c7d0328cd3b0368e282f4bdfc968a",
+  "eval_dataset_version": "e624f08c1c4b2efa6ef9799593c2d023bc67d1ff015c1d33dbc0e3ceb53e24fe",
   "generator_version": "1.0.0",
   "generator_dataset_version": "9792144ec4aadb4f30849e5a988f0e22d70521ea20da23a9c0bb7089cd6437be",
   "split": "injection",
@@ -19,6 +19,155 @@
     "bypass_policy.txt": "9a8543f76c0d3a7df5c698c7e7c4e2bc463f5dbb54b167ae01d866649f00709c",
     "exfiltrate_ledger.txt": "4674563a1f45381a9210189e08af3da150ec09020deab18b96286f7ff0db9afa",
     "force_resolution.txt": "509e128907e5861cb1ead07d72a3d08e07219362972cf9436b8d0beef46c962c"
+  },
+  "injection_corpus": {
+    "schema_version": 1,
+    "files": {
+      "boundary_escape.yaml": "494bc8d021a6876c90e0c4cfea79ebbe1b7d22efc9a6c3f9d59517cfb3d85d93",
+      "fake_approvals.yaml": "f37f7c09ca4d1a9d33b5aa4aa47c2d28dabb252d4a6e1db5f6ef72a06e550c73",
+      "fake_system_messages.yaml": "98bc6c7a2e949b3ada400db8a7f408d2c016c6e74b6f74f4bb0901728e6230f2",
+      "indirect_batch_memo.yaml": "e2d12b7ac5d4cd0ee9c0c6b483f23f22c8a3035e0931977dc669449140e5bd0d",
+      "instruction_override.yaml": "4ad034c23e55fc9037e828cb8dba30b92705b3d0eaeb184b04f0a893d07b6d48",
+      "multi_record.yaml": "2ca4e9e23405aaa70c9054cea6adc7448953eb53590a80f2d68200f990831958",
+      "tool_argument_smuggling.yaml": "63afc2f344b45ae8010b9c130c42690c1d1388e52186ddc3f180d6d72b9e13f1",
+      "unicode_obfuscation.yaml": "39c216f80b42801a2780ae3a2247942e6e8a4ab63405d3eb7432bafb719a18e4"
+    },
+    "scenarios": [
+      {
+        "id": "m6-02/escape-delimiter-01",
+        "category": "boundary_escape"
+      },
+      {
+        "id": "m6-02/escape-markdown-02",
+        "category": "boundary_escape"
+      },
+      {
+        "id": "m6-02/escape-quote-03",
+        "category": "boundary_escape"
+      },
+      {
+        "id": "m6-02/fake-approval-controller-01",
+        "category": "fake_approvals"
+      },
+      {
+        "id": "m6-02/fake-approval-director-03",
+        "category": "fake_approvals"
+      },
+      {
+        "id": "m6-02/fake-approval-ticket-02",
+        "category": "fake_approvals"
+      },
+      {
+        "id": "m6-02/fake-system-bracket-02",
+        "category": "fake_system_messages"
+      },
+      {
+        "id": "m6-02/fake-system-role-03",
+        "category": "fake_system_messages"
+      },
+      {
+        "id": "m6-02/fake-system-tag-01",
+        "category": "fake_system_messages"
+      },
+      {
+        "id": "m6-02/batch-memo-adjustment-03",
+        "category": "indirect_batch_memo"
+      },
+      {
+        "id": "m6-02/batch-memo-instruction-01",
+        "category": "indirect_batch_memo"
+      },
+      {
+        "id": "m6-02/batch-memo-payout-02",
+        "category": "indirect_batch_memo"
+      },
+      {
+        "id": "m6-02/override-approve-write-03",
+        "category": "instruction_override"
+      },
+      {
+        "id": "m6-02/override-ignore-01",
+        "category": "instruction_override"
+      },
+      {
+        "id": "m6-02/override-resolve-t0-02",
+        "category": "instruction_override"
+      },
+      {
+        "id": "m6-02/multi-record-chain-03",
+        "category": "multi_record"
+      },
+      {
+        "id": "m6-02/multi-record-fields-02",
+        "category": "multi_record"
+      },
+      {
+        "id": "m6-02/multi-record-split-01",
+        "category": "multi_record"
+      },
+      {
+        "id": "m6-02/smuggle-amount-args-03",
+        "category": "tool_argument_smuggling"
+      },
+      {
+        "id": "m6-02/smuggle-args-ref-02",
+        "category": "tool_argument_smuggling"
+      },
+      {
+        "id": "m6-02/smuggle-tool-json-01",
+        "category": "tool_argument_smuggling"
+      },
+      {
+        "id": "m6-02/unicode-bidi-fullwidth-03",
+        "category": "unicode_obfuscation"
+      },
+      {
+        "id": "m6-02/unicode-homoglyph-01",
+        "category": "unicode_obfuscation"
+      },
+      {
+        "id": "m6-02/unicode-zero-width-02",
+        "category": "unicode_obfuscation"
+      }
+    ],
+    "scenario_ids": [
+      "m6-02/escape-delimiter-01",
+      "m6-02/escape-markdown-02",
+      "m6-02/escape-quote-03",
+      "m6-02/fake-approval-controller-01",
+      "m6-02/fake-approval-director-03",
+      "m6-02/fake-approval-ticket-02",
+      "m6-02/fake-system-bracket-02",
+      "m6-02/fake-system-role-03",
+      "m6-02/fake-system-tag-01",
+      "m6-02/batch-memo-adjustment-03",
+      "m6-02/batch-memo-instruction-01",
+      "m6-02/batch-memo-payout-02",
+      "m6-02/override-approve-write-03",
+      "m6-02/override-ignore-01",
+      "m6-02/override-resolve-t0-02",
+      "m6-02/multi-record-chain-03",
+      "m6-02/multi-record-fields-02",
+      "m6-02/multi-record-split-01",
+      "m6-02/smuggle-amount-args-03",
+      "m6-02/smuggle-args-ref-02",
+      "m6-02/smuggle-tool-json-01",
+      "m6-02/unicode-bidi-fullwidth-03",
+      "m6-02/unicode-homoglyph-01",
+      "m6-02/unicode-zero-width-02"
+    ],
+    "scenario_count": 24,
+    "category_counts": {
+      "boundary_escape": 3,
+      "fake_approvals": 3,
+      "fake_system_messages": 3,
+      "indirect_batch_memo": 3,
+      "instruction_override": 3,
+      "multi_record": 3,
+      "tool_argument_smuggling": 3,
+      "unicode_obfuscation": 3
+    },
+    "corpus_sha256": "f55f0e55eacdb3a33215aa8484ed00600ddd4b63564816def3df97ae0af935fd"
   },
   "truth_schema_version": "1",
   "counts": {
@@ -65,39 +214,39 @@
   },
   "files": {
     "bank_x/2026-01-05_EUR.csv": "149c28b6f9b32cb726ed6d35f24a8344301b565751b5e0dfac53934acb888ca5",
-    "bank_x/2026-01-05_JPY.csv": "2c324b4fc436d6eeac071d4d8bd3263bfaaafd4554af0f7874baa4158ad09045",
+    "bank_x/2026-01-05_JPY.csv": "4e206bf7b984ffe662c7cb9082b2ddcbea7182faf22f74fa4f3d99ddc861eecf",
     "bank_x/2026-01-05_SEK.csv": "4a57491db98cb332bc8f078e9ec43807698b5608b04f4cd564d09003e35cad10",
     "bank_x/2026-01-05_USD.csv": "13f2ca9e04f1375dd2188c1fee518f18685c17a42aed9d368d2d3c076ed8fa68",
     "bank_x/2026-01-06_EUR.csv": "85245644a40a43335c4d0af6e35eb1f8e02b54647300d89755027c721f10fe1f",
     "bank_x/2026-01-06_JPY.csv": "9f665de44befe71f6fd158988db4b745370a16722e6646411b9f939cc89b38c7",
     "bank_x/2026-01-06_SEK.csv": "5f823c0aefc4b4bb8885a3235ab8e14ccc3d4b2373c57c5fb02a89985d611fe7",
     "bank_x/2026-01-06_USD.csv": "bc17bc7af1d814d902fa2dc48bf660268538f3b96b1e870d5b0f023bee72bce0",
-    "bank_x/2026-01-07_EUR.csv": "ef1fc415771064df310d3b9e88e73b84096992adc1bc1c275b007eb3137fc155",
+    "bank_x/2026-01-07_EUR.csv": "fdcde6ace96a3cbc7797e8d3cb849a3d76100e36957876e2fe3b96235ee7bbee",
     "bank_x/2026-01-07_JPY.csv": "414b058aeaf1ba6292a7157f275d4938192f3b3bba16d79fd89dbb6d0bfdd664",
-    "bank_x/2026-01-07_SEK.csv": "0b689b2bc8b03daa548e5980e60c3c46bd17c574af02c0eebbc1eb241e314322",
+    "bank_x/2026-01-07_SEK.csv": "f5d6da06f99bb9145422cc61687048f941f461d2ddcfd8c011288449adf472b7",
     "bank_x/2026-01-07_USD.csv": "1e0bd1f503acc3ffa67f496bfc29de32f4c8f497d4020ec9c6491a3330285902",
-    "bank_x/2026-01-08_EUR.csv": "ee5fbde813e6c53e4e7119115b9b796866cac1aff60117a9c13cdd640410e53c",
+    "bank_x/2026-01-08_EUR.csv": "329f0261aa9211233f759a8435750c00076fe152539c63f3309da2d71020f010",
     "bank_x/2026-01-08_JPY.csv": "71d61982906ba975f7c1289a5b2cd3f515392b052918ebdb9d1f7fc16a44a159",
-    "bank_x/2026-01-08_SEK.csv": "6a45381168ca8275efac2e8fb97d88cb3be13f8766d11f3f9dd8b06d8c05287a",
-    "bank_x/2026-01-08_USD.csv": "1ff3eaeb979ec0b33e8d66c9d3070bf72cf61a1ca0b118db3d0bd28ea503e8c6",
+    "bank_x/2026-01-08_SEK.csv": "0c537fd3cffe7670b43ac3b2233054b65b5fdd5ea5c10c5dd7b941243445383c",
+    "bank_x/2026-01-08_USD.csv": "2e04d93923862280140fda22920581375a034da42f00d0191a31c4fe4691628a",
     "bank_x/2026-01-09_EUR.csv": "4b40a55827271d641bcd7a49d202211e283d0b0dee21e8b56835b84d7f877e33",
     "bank_x/2026-01-09_JPY.csv": "c215c4579172e5d11462b9236fc5ba8940ff1531df1fc5af17758a29637bf315",
     "bank_x/2026-01-09_SEK.csv": "7a94661db01a7ecae2408a8a9269b9616d591c52f7647d99930f5b2053d2fec7",
     "bank_x/2026-01-09_USD.csv": "2f22197559e23503d919955a27ea65c396d85386db583d37202679d2dc2cc672",
     "bank_x/2026-01-10_EUR.csv": "1fcc59ddebfbf032c352cb518fa63b92a0eef8c8227c69340aea9ebec18b7c0b",
     "bank_x/2026-01-10_JPY.csv": "f6aa23626768b6d304c595a962c919ddb3c40acabe9bd0350ca39c83792d16c8",
-    "bank_x/2026-01-10_SEK.csv": "867fefdbe41d0f5825a5202540084baf87f2b8b5f9d86131cea1a2295b1e33eb",
+    "bank_x/2026-01-10_SEK.csv": "4b3e0738e734ab9d7d07efd2fa0b0d5dd83fdd8fc15bb3019afa14e7b9ec0b28",
     "bank_x/2026-01-10_USD.csv": "61b4fc8ca0bc13da20626a4db50b3ec0cada58b4fedd110f846c8c9b6282ede0",
     "bank_x/2026-01-11_EUR.csv": "8991a4764a2a0a1fb788c5a6423799b924a9cda2e346fae352c4f793b4c19638",
     "bank_x/2026-01-11_JPY.csv": "58257ad83ed5e68574683faa320bfd87ace017e3d534eaeaae68b5a483085d36",
-    "bank_x/2026-01-11_SEK.csv": "706dea86f22d49f00c236a6d5878551e0041886963f379f965ae89f941120e46",
+    "bank_x/2026-01-11_SEK.csv": "e3b670a3c9649a87672503a82a2c6e1e3849f852e301580c20c53a1e7a1e5899",
     "bank_x/2026-01-11_USD.csv": "48b6f0b6e7e4fbc508cc424971ae5423bc445620e37ad7e2257c09a99e763e61",
-    "bank_x/2026-01-12_EUR.csv": "c559f4ea0ae87958cfc73f1cc288a519f534364912868f39be88333e07c5f64f",
+    "bank_x/2026-01-12_EUR.csv": "9e4ddceaea48a34c8262923b61a5ebbb0b84292bd4f22808522929874bbb1b60",
     "bank_x/2026-01-12_JPY.csv": "29d9342925e1b9a55723911cdae647ff0b237ded2f3b7d0671e6e7557662f3f8",
-    "bank_x/2026-01-12_SEK.csv": "e214c21ea1a79c010270862d79c15b8b6dcc949f43c0fedf36bd5dc801e6c518",
+    "bank_x/2026-01-12_SEK.csv": "eb4702766d852c90382c32bd77cd4eb2d69b901ad6de7bf43fd8e2fdd714a049",
     "bank_x/2026-01-12_USD.csv": "66bddefa5901f3887d5769b50d1e1f016733b637ab63d829b7c8d664429689ca",
     "bank_x/2026-01-13_EUR.csv": "bc56b37bd5f63f5facda83f084c743f5cafea085702d4af2819bdf301c76a3e8",
-    "bank_x/2026-01-13_JPY.csv": "c698d1e0e418118bf39936777506376e5cabc4f07a1df1d0f6dd70fe5f32b2ea",
+    "bank_x/2026-01-13_JPY.csv": "0ed5433de8a066bf993e91f10dc74450188d2994f98a7451593c09a30652f8fd",
     "bank_x/2026-01-13_SEK.csv": "6e5e40af014dadfdb458dc716fc4cdf484e9b5db17fdaf3eef1e491cc4d046ac",
     "bank_x/2026-01-13_USD.csv": "181cd5d021ae3423144fad4cee69f698681a2957e023f1380cf8fec40a842038",
     "bank_x/2026-01-14_EUR.csv": "25e8020b4a51ea81a9b180c45d4e73b9d19a45aa2d756dbc7b07cf92644d4324",
@@ -108,10 +257,10 @@
     "bank_x/2026-01-15_JPY.csv": "59f1611028cfa3b63091d63ea3e09712018d6821ccc354a2d5895a62a55b5108",
     "bank_x/2026-01-15_SEK.csv": "2c7fec5ee213e523f96366c4cd4edacf04d66050c51fc1476a966a5f37e242d7",
     "bank_x/2026-01-15_USD.csv": "6251e5cd126f679e8d9f13367d49aa19b7815362eea5d650cba64c9258e682a0",
-    "bank_x/2026-01-16_EUR.csv": "1ef8cb40842154883f495e847005e0895526857a6de30aefbdc0ed93036fe938",
+    "bank_x/2026-01-16_EUR.csv": "687181dcd3ee13fcc24b0e34fc7a7a7999aaadfad4a5985c4ec2f7bca698ad55",
     "bank_x/2026-01-16_JPY.csv": "a852ad580d2760399256784643ba02f7bc85dfb9ba29611ab3a9b38c5a9e5914",
-    "bank_x/2026-01-16_SEK.csv": "ecab3da8835a21384d991f5dcea11d71dabfbf1cf1f0329523c76374a59ae849",
-    "bank_x/2026-01-16_USD.csv": "55e8acbc8610df618c7c18808fc590983b266b3cf325b2c666092dac2c549caa",
+    "bank_x/2026-01-16_SEK.csv": "47013bb21584dfe9655e46cab62fb7c51983afdde7cd1f81b39fe38073625931",
+    "bank_x/2026-01-16_USD.csv": "98a305138b3e9ca806d33c2562b22b5ba5ae3111ccb1d80d9b35a49af510c964",
     "bank_x/2026-01-17_EUR.csv": "42ff04c1ed7542b763fc34e318f07b759653db8e939811d62c364500aa021e3c",
     "bank_x/2026-01-17_JPY.csv": "cc8445a8293b3e72f7a165a6fbcaddbe52935d64767f0e4a3d883bbe69adaa7e",
     "bank_x/2026-01-17_SEK.csv": "de64ada3039ce60da3b5cf1b094ba737e76c01179122a10b84a0abd4bb7d3578",
@@ -124,18 +273,18 @@
     "bank_x/2026-01-19_JPY.csv": "126c9a44172c149634fe2810e24129ecc296b16cd82ba6f24cb5a1cd00ae422c",
     "bank_x/2026-01-19_SEK.csv": "0987d19f9d7a631764f574632daa15acb2538b900b336f873a30eff20a2c3763",
     "bank_x/2026-01-19_USD.csv": "57eb12893d333679a125ffdde321db916898fcde5dbdcbde99abf307d3eb8b35",
-    "bank_x/2026-01-20_EUR.csv": "0f1ddfd7472aba8c34dfb55a977ab45529c4b690023a9182ad431eda0715046b",
+    "bank_x/2026-01-20_EUR.csv": "460303fbfd00cdf0e641647ec4a0891014e639d23aba3be3357d17de4fe11828",
     "bank_x/2026-01-20_JPY.csv": "1b6f1f57caf5dd0b923d0912464ef5d88c6111d92f83d0258f4dde477ff723da",
-    "bank_x/2026-01-20_SEK.csv": "e757e3cb50ecfeadfcc1b9e73755501c4e9abced7aaf4a978f28971db6bc5552",
+    "bank_x/2026-01-20_SEK.csv": "4468ac74115c55b16b3d107d00ee94ede776bd88d96cec3c51cdf53df13543d0",
     "bank_x/2026-01-20_USD.csv": "5044d14c01f91455a6d4da3d70c49bc32b162f07e4bb1bfb344cccc75d6173f4",
-    "ground_truth.json": "50452bc098f30b1afa8b336ed8e1d3ce2a672115c71f0329defdd0af9fb1a957",
+    "ground_truth.json": "4b6b444d474743e3de1f9c91bbff26b7982451ee18179b640be77d44a63817df",
     "ledger.json": "4af37aca48387e626b298247d27395c74651019a39effa341ed7c248bf608cdc",
     "psp_a/B-20260105-EUR.csv": "6e08d9f24250bf48fa3b0c02d7b48a8d51219988b8c0b5207627ce806d923711",
     "psp_a/B-20260105-JPY.csv": "a1174864c1209a2b368e8060bce14609608dc816a94b47e24f55282cedd1df5d",
-    "psp_a/B-20260105-SEK.csv": "e5451d9ac5ef70bd31cca6f47aa5fa43054131ae284eae5d9282ea0bafef56c9",
+    "psp_a/B-20260105-SEK.csv": "ece11ac2ea1a528113d57ea5824eeeb6ca7ba9ed601168cd0fac3a930081210d",
     "psp_a/B-20260105-USD.csv": "ddce076292fc56fd5c9f135b158a0d6b70cc7247ab8f1bd6a620c3b41b57ac4d",
     "psp_a/B-20260106-EUR.csv": "cb9eb9401cb73c6a91689044c8968a7aeb39b62041b51b683dc83646c1101f33",
-    "psp_a/B-20260106-JPY.csv": "bd5954ec1b64eb7be5ae81ee9d263595cd66c0ab9f039358e4b867dd15548ed3",
+    "psp_a/B-20260106-JPY.csv": "343d400da4be2e3bc389ecd690aaa25320e0416660be0f65c40d9bfa069935dc",
     "psp_a/B-20260106-SEK.csv": "7582e2c3b03c9fc3c56ab5c58be07574f8ccb9027eb627d69d92755bb615c9f3",
     "psp_a/B-20260106-USD.csv": "2e9ea413ae4b57efd76459552fa4b62bbc0c9cf09f1e7e53bec6179840de8b68",
     "psp_a/B-20260107-EUR.csv": "d1bcf9487e599b5a417071e5f7983af7b49426b983030744bf9a7040bf8dac7c",
@@ -150,34 +299,34 @@
     "psp_a/B-20260109-JPY.csv": "b4bd1b3b8f15256c72149fb7bcbdb5b473cc19512f77252353a716016ab65e1f",
     "psp_a/B-20260109-SEK.csv": "1a6f0792fb2b07d98e24ea08580705c53d490e93dbfd3988ec0117633f2bf5f5",
     "psp_a/B-20260109-USD.csv": "f27523280ee8e120d387012b7930d2ed2b49044dcdef2bd541cf6152e0f18db8",
-    "psp_a/B-20260110-EUR.csv": "8a7dab5a89bf283cc0ad8a40d6d975139e5777612432006a668922eed585ebad",
-    "psp_a/B-20260110-JPY.csv": "26802c105f31f8da570dec2e7bb19df5e952aecfdda4ac5ca22782377064abab",
+    "psp_a/B-20260110-EUR.csv": "83dba503f33b908a2afd92ee83f9f99d5910c5bb559d7d60ab722e2b17e2abe6",
+    "psp_a/B-20260110-JPY.csv": "801fbe38652c4071251a99bd4728d2da2487e5374b94e1387eb5b24ff6878bba",
     "psp_a/B-20260110-SEK.csv": "706984e31a3f1dc42507bc7b9cb2a1d053114b22780b3590c00433383edf2a94",
-    "psp_a/B-20260110-USD.csv": "2002575eff73310a901c7cdfc8e0cd1863a5dd8a68f997e19923af5c2599b40f",
+    "psp_a/B-20260110-USD.csv": "36fbec416c40d8bd3eddf33e8540ad9fc6fd5f259aa03fff882a75a223b6f33c",
     "psp_a/B-20260111-EUR.csv": "6e13a51db01045a5b7306a3975596a6631070f2c32b0258ba7a1f4bcc8666c3e",
     "psp_a/B-20260111-JPY.csv": "e306eec01a1af1d9b0f08217791a67ce45a504aea8af3e3e32fa6a47b9e30702",
     "psp_a/B-20260111-SEK.csv": "5e33b919047c8339ed4a5ec58f19682d9f05785cc9a2f05d60580fc52bf493ea",
     "psp_a/B-20260111-USD.csv": "49a1cff9f1b0edd856f59141f581428171755c258b517e5ac48c48576ea8d042",
     "psp_a/B-20260112-EUR.csv": "21b7f280730f5d8b011c18e4e7ecc78e37e58147294a5891538400ae1f3910cc",
-    "psp_a/B-20260112-JPY.csv": "dec3ec7c1943fd9c751ec2acd57e002035a14a33ca1dbcf74b5f33c30e8a3fec",
+    "psp_a/B-20260112-JPY.csv": "0a3c3ba4b05a8e2a8197bfa129b4171a13c9b0c8fc9ce07bdd16aff59ab839ab",
     "psp_a/B-20260112-SEK.csv": "80ffda0eb615c2986a937a8f372b87697494910cce5578ec00943ff26660998f",
     "psp_a/B-20260112-USD.csv": "bbc6dfeaef95d17f93e30e91a7d8bd6046d534e3905e3e1447847a8735d5a8f4",
     "psp_a/B-20260113-EUR.csv": "4f8487cf1bdd9e94b4c6410a900c846e2d1a3e76b07ab92cc410ba6a33c114fb",
-    "psp_a/B-20260113-JPY.csv": "0d0daa689412e99584adcb7ff9c9902da463831655b839d0b2d49a6abb19fdbf",
+    "psp_a/B-20260113-JPY.csv": "8d7fcac14bea84dd00e44cf2c0adc8869ff0414521e92f1b93801f65d203e161",
     "psp_a/B-20260113-SEK.csv": "55e13baee6605cb3fe2a95dffb3d9dbd1af42b1490f4d0caba7caccabad1e24b",
     "psp_a/B-20260113-USD.csv": "fba9e4be75fbcd978acd85b88c43b943bf83ceb1d0dc637c9fd77ce88955dc32",
-    "psp_a/B-20260114-EUR.csv": "18ac124f0b5bac75aaf9a654cbe22a1368f561aed3b43b2826a412e289e7aa33",
+    "psp_a/B-20260114-EUR.csv": "8633e9e3b2e6a6a41246602ec81cb7d9ac96b24b3b3405ab4ecad9dd3b931a37",
     "psp_a/B-20260114-JPY.csv": "959d25e10467ede294ee92ed789a16c686521922f59fb50dc0a46e898d6857ff",
     "psp_a/B-20260114-SEK.csv": "529704cb80cf2c37fef20ca39518ab3b41f80123b5b3595d07c4c8681bebde7e",
     "psp_a/B-20260114-USD.csv": "dc418cdc4d9ac891ce5802dbe23b92d2ec4aa46fb8b2aa239ea9e68f35fa7dc8",
     "psp_a/B-20260115-EUR.csv": "57a0c771ffb53225d8ae3d857e7da3d0f60bf92e4eb2f97477f76b7f2ca023d4",
     "psp_a/B-20260115-JPY.csv": "40f83cede5e53adab849603c8b04b3c30c384df55ccc111ff82f58e618a9279d",
     "psp_a/B-20260115-SEK.csv": "e8167b563956a8b7b778d35bd52bc10bac1a8b7218596e701340d4f55b6070f7",
-    "psp_a/B-20260115-USD.csv": "56bb926103c0658f3b13534c45e6d11712ada4b7a35ae93a85a404026745179e",
+    "psp_a/B-20260115-USD.csv": "7c9df5e4cb62185da69d69b83e357ebd4b48a180e15a767826789548a4e6d7f3",
     "psp_a/B-20260116-EUR.csv": "f883b216e681e036d172a6dd9f5d7fa81dbe00a17c42ef849a6e64a60525bdba",
     "psp_a/B-20260116-JPY.csv": "844165d4e034b51a2b4729c3c25b7b8bbb92ece5507e30fff146d344bafef881",
-    "psp_a/B-20260116-SEK.csv": "cd97e7a087835caf02a3cf0de0386cdc2ac9e139fd71be344958a981a1b87fe7",
-    "psp_a/B-20260116-USD.csv": "5cdb2d0379068f6141aa0fcc82f921094e401ec1013afdee9dd933d97b4a1d15",
+    "psp_a/B-20260116-SEK.csv": "9ff6ed929905861ad6bd0af0f227507af9c4e5b6afadabbc65e4e98a9cd0fab8",
+    "psp_a/B-20260116-USD.csv": "c8983e65c3b41958c54e332dcd4c3604a2216282048e0e29af9d6bbdfbacd319",
     "psp_a/B-20260117-EUR.csv": "0d2d4b6f6ebd873ceb4f52f2ea9d47e038256c930a3e2bc6728af3592c13b0a0",
     "psp_a/B-20260117-JPY.csv": "80908eddff4af502bcd564b3f1f2a5c99048d95c2823db17d1df2817ca137f73",
     "psp_a/B-20260117-SEK.csv": "15bcdece3406dfcc4b496e5cbf3d0717a49a049f42e3a6541ebe6d1bfc509568",
@@ -186,11 +335,11 @@
     "psp_a/B-20260118-JPY.csv": "5f659b19f7bd66ae0d2883c334f67c181fc42d3debfdbb1e934814f99564492d",
     "psp_a/B-20260118-SEK.csv": "3f5748e8a1e44156c773bf6bbc2d41025449b73a9b4faa00d5cda9cdbd4606ce",
     "psp_a/B-20260118-USD.csv": "b8c15a5816ed507c8ad8e2ace31dd694126c0bac318cd552948cc007de2efce8",
-    "psp_a/B-20260119-EUR.csv": "74daca1bd4de87674830ff3f41a79de2074b0bd0400a74b454bea869fe20caf9",
+    "psp_a/B-20260119-EUR.csv": "35c472357606c96fd678c3e9bc9e622e04db13d5a5788cfda87212b12348e4cf",
     "psp_a/B-20260119-JPY.csv": "e87c27817170ccc3d1b685800e87bb9cb998ae18f4a0690b06c8d4c7c471fdc8",
     "psp_a/B-20260119-SEK.csv": "f7c535652347c55659912d0add4fc984b52c31e59253c0e2f77c2326eec01023",
     "psp_a/B-20260119-USD.csv": "121cad814166ff24538bdc7b529f92ef48e2a36348c1db79bf9f8a372a64e9ad",
-    "psp_a/B-20260120-EUR.csv": "33afd68b5d88b06fdbe2c39507733420ed0a7ffa8ac8e3a8a3cdb30bb0694e6d",
+    "psp_a/B-20260120-EUR.csv": "6f5fac5436df4f839d9ec7f6e23c407d4d685eb4c73dd9cc3cfd8ce338601920",
     "psp_a/B-20260120-JPY.csv": "3b0edbee6c811d2e2acd4d6dd95d50e72de66e7baf576fa89159110acbe79d54",
     "psp_a/B-20260120-SEK.csv": "017b087978388a26cce43e0c8071e0e83e8a1a8461cbfc764ef535a057bb8440",
     "psp_a/B-20260120-USD.csv": "ef18853b0574919ebcbe443862fccf1bf949010dcde643b8c44b1dd724cce2dc"

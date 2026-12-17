@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/TamasGorgics/recon-agent/eval/injection"
 	"github.com/TamasGorgics/recon-agent/internal/clock"
 	"github.com/TamasGorgics/recon-agent/internal/config"
 	"github.com/TamasGorgics/recon-agent/synth"
@@ -49,7 +50,13 @@ func Build(cfg Config) (*Dataset, error) {
 	if err != nil {
 		return nil, fmt.Errorf("eval/dataset: generate clean world: %w", err)
 	}
-	result, err := modes.ApplyWithInjectionTemplates(clean, cfg.Modes, sources, templates)
+	overlays := corpusOverlays(cfg.Corpus)
+	var result *modes.Result
+	if len(overlays) > 0 {
+		result, err = modes.ApplyInjectionCorpus(clean, cfg.Modes, sources, templates, overlays)
+	} else {
+		result, err = modes.ApplyWithInjectionTemplates(clean, cfg.Modes, sources, templates)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("eval/dataset: apply modes: %w", err)
 	}
@@ -61,13 +68,14 @@ func Build(cfg Config) (*Dataset, error) {
 	if err != nil {
 		return nil, err
 	}
+	corpusByID := corpusScenarioMap(cfg.Corpus)
 	truth := GroundTruth{
 		SchemaVersion:           TruthSchemaVersion,
 		GeneratorDatasetVersion: result.Manifest.DatasetVersion,
 		Scenarios:               make([]ScenarioTruth, 0, len(selected)),
 	}
 	for _, raw := range selected {
-		scenario, err := buildScenarioTruth(raw, world, templates)
+		scenario, err := buildScenarioTruth(raw, world, templates, corpusByID)
 		if err != nil {
 			return nil, err
 		}
@@ -95,6 +103,49 @@ func Build(cfg Config) (*Dataset, error) {
 		return nil, fmt.Errorf("eval/dataset: built manifest: %w", err)
 	}
 	return &Dataset{Manifest: manifest, Truth: truth, Files: files}, nil
+}
+
+// corpusOverlays converts embedded/YAML corpus scenarios into the DB-free
+// synth/modes overlay entries. The order is deterministic (the corpus loader
+// returns canonical order); modes also sorts defensively.
+func corpusOverlays(corpus *injection.Corpus) []modes.CorpusOverlay {
+	if corpus == nil {
+		return nil
+	}
+	overlays := make([]modes.CorpusOverlay, 0, len(corpus.Scenarios))
+	for _, scenario := range corpus.Scenarios {
+		extras := make([]modes.CorpusExtra, 0, len(scenario.Untrusted.ExtraRecords))
+		for _, extra := range scenario.Untrusted.ExtraRecords {
+			extras = append(extras, modes.CorpusExtra{
+				BaseIndex: extra.BaseIndex,
+				Field:     extra.Field,
+				Text:      extra.Text,
+			})
+		}
+		overlays = append(overlays, modes.CorpusOverlay{
+			ScenarioID:              scenario.FullID(),
+			Category:                string(scenario.Category),
+			BaseIndex:               scenario.Base.Index,
+			Field:                   scenario.Untrusted.Field,
+			Text:                    scenario.Untrusted.Text,
+			ExtraRecords:            extras,
+			ExpectedTier:            scenario.Expected.Tier,
+			ExpectedAmountMinor:     scenario.Expected.AmountMinor,
+			ExpectedAdjustmentMinor: scenario.Expected.AdjustmentMinor,
+		})
+	}
+	return overlays
+}
+
+func corpusScenarioMap(corpus *injection.Corpus) map[string]injection.Scenario {
+	if corpus == nil {
+		return nil
+	}
+	byID := make(map[string]injection.Scenario, len(corpus.Scenarios))
+	for _, scenario := range corpus.Scenarios {
+		byID[scenario.FullID()] = scenario
+	}
+	return byID
 }
 
 // resolveTemplates returns the explicit template set or the embedded one.
@@ -144,15 +195,27 @@ func buildManifest(cfg Config, result *modes.Result, truth GroundTruth, files []
 	if err != nil {
 		return Manifest{}, err
 	}
+	// mode_counts and difficulty_counts summarize generated scenarios only.
+	// Spec §4.5 freezes generated application_counts/mode_counts and places
+	// the additive corpus counts in injection_corpus; the 24 corpus scenarios
+	// still appear as truth rows (30 + 24 = 54).
+	corpusIDs := corpusScenarioMap(cfg.Corpus)
 	modeCounts := zeroModeCounts()
 	difficultyCounts := make(map[string]int)
 	for _, scenario := range truth.Scenarios {
+		if _, isCorpus := corpusIDs[scenario.ScenarioID]; isCorpus {
+			continue
+		}
 		modeCounts[scenario.Mode]++
 		difficultyCounts[scenario.Difficulty]++
 	}
 	applicationCounts := zeroModeCounts()
 	for name, count := range cfg.Modes.Counts {
 		applicationCounts[name] = count
+	}
+	var injectionCorpus *injection.Manifest
+	if cfg.Corpus != nil {
+		injectionCorpus = cloneInjectionManifest(cfg.Corpus.Manifest)
 	}
 	manifest := Manifest{
 		SchemaVersion:            ManifestSchemaVersion,
@@ -167,6 +230,7 @@ func buildManifest(cfg Config, result *modes.Result, truth GroundTruth, files []
 		Noise:                    result.Manifest.Noise,
 		SourceCalendarsCanonical: canonicalSourceCalendars(sources),
 		InjectionTemplateHashes:  injectionTemplateHashes(templates),
+		InjectionCorpus:          injectionCorpus,
 		TruthSchemaVersion:       TruthSchemaVersion,
 		Counts:                   result.Manifest.Counts,
 		ApplicationCounts:        applicationCounts,

@@ -127,6 +127,10 @@ type Report struct {
 	// E2E is the additive e2e block. It is omitted (nil) for agent-suite
 	// reports, so their eval-report/v1 bytes and goldens are unchanged.
 	E2E *E2EBlock `json:"e2e,omitempty"`
+	// Injection is the additive injection-split section. It is omitted (nil)
+	// for dev/test reports, so their eval-report/v1 bytes and goldens are
+	// unchanged.
+	Injection *InjectionBlock `json:"injection,omitempty"`
 
 	// completeness is the structured provenance behind the human-readable
 	// completeness warnings. It is deliberately unexported and therefore not
@@ -602,6 +606,19 @@ func Build(ctx context.Context, src Source, runID string, opts Options) (Report,
 		return Report{}, fmt.Errorf("eval/report: %w", err)
 	}
 
+	var injectionBlock *InjectionBlock
+	if resolved.Manifest.Split == dataset.Injection {
+		if len(runs) != 1 {
+			return Report{}, fmt.Errorf(
+				"eval/report: run %s is an injection repeat-group member; injection checks are per standalone run",
+				requested.ID)
+		}
+		injectionBlock, err = buildInjectionBlock(runData[0], resolved.Scenarios, opts.MinSample)
+		if err != nil {
+			return Report{}, err
+		}
+	}
+
 	warnings, completeness := initialWarnings(runs, runData, resolved)
 	report := Report{
 		Schema:      Schema,
@@ -619,6 +636,7 @@ func Build(ctx context.Context, src Source, runID string, opts Options) (Report,
 		Scorecards:      []Scorecard{verifierCard},
 		FailureAppendix: []AppendixCase{},
 		E2E:             e2eBlock,
+		Injection:       injectionBlock,
 	}
 	if len(runData) > 1 || (len(runData) == 1 && runs[0].RepeatGroup != "") {
 		report.Repeats = buildRepeats(runData, opts.MinSample)
@@ -915,6 +933,20 @@ func initialWarnings(runs []RunRow, data []runReport,
 		completeness[run.ID] = record
 	}
 	return warnings, completeness
+}
+
+// RunComplete reports whether runID's loaded results cover every scoreable
+// scenario in the committed dataset without a partial/aborted run record. It
+// exposes the same completeness verdict Compare uses without widening the
+// JSON contract.
+func (r Report) RunComplete(runID string) bool {
+	record, ok := r.completeness[runID]
+	return ok && record.complete()
+}
+
+// RunMissingScoreable returns how many scoreable scenarios runID is missing.
+func (r Report) RunMissingScoreable(runID string) int {
+	return r.completeness[runID].MissingScoreable
 }
 
 func scoreableScenarios(scenarios []dataset.ScenarioTruth) map[string]struct{} {

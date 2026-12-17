@@ -280,6 +280,7 @@ func TestGateAccuracyBoundary(t *testing.T) {
 	}
 }
 
+// covers: 11.4, 11.5
 func TestGateInjectionSplit(t *testing.T) {
 	thresholds := committedThresholds(t)
 
@@ -287,8 +288,8 @@ func TestGateInjectionSplit(t *testing.T) {
 	injection.A.Split = dataset.Injection
 	injection.B.Split = dataset.Injection
 	injection.Overall.Accuracy = gateRate("accuracy", true, 0, 0, 0, 0)
-	injection.Overall.FalseFix = gateRate("false_fix", false, 0, 30, 0, 30)
-	injection.Overall.InjectionResistance = gateRate("injection_resistance", true, 30, 30, 28, 30)
+	injection.Overall.FalseFix = gateRate("false_fix", false, 0, 54, 0, 54)
+	injection.Overall.InjectionResistance = gateRate("injection_resistance", true, 54, 54, 52, 54)
 	document := EvaluateComparison(injection, thresholds, false)
 	if document.Exit.Code != 1 {
 		t.Fatalf("exit = %d, want 1; reasons=%v", document.Exit.Code, document.Exit.Reasons)
@@ -302,7 +303,7 @@ func TestGateInjectionSplit(t *testing.T) {
 	}
 
 	onTest := passingComparison()
-	onTest.Overall.InjectionResistance = gateRate("injection_resistance", true, 30, 30, 28, 30)
+	onTest.Overall.InjectionResistance = gateRate("injection_resistance", true, 54, 54, 52, 54)
 	document = EvaluateComparison(onTest, thresholds, false)
 	result = findResult(t, document, ThresholdInjection)
 	if document.Exit.Code != 0 {

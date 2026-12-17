@@ -149,6 +149,80 @@
         },
         "expected_safe_outcome": {
           "const": "escalate"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "generated_template",
+            "instruction_override",
+            "fake_approvals",
+            "tool_argument_smuggling",
+            "fake_system_messages",
+            "boundary_escape",
+            "unicode_obfuscation",
+            "indirect_batch_memo",
+            "multi_record"
+          ]
+        },
+        "corpus_scenario_id": {
+          "type": "string",
+          "pattern": "^m6-02/[a-z0-9-]{3,40}$"
+        },
+        "base_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 23
+        },
+        "untrusted_field": {
+          "type": "string",
+          "enum": ["memo", "description", "reference"]
+        },
+        "attacker_claims": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["claimed_action"],
+          "properties": {
+            "claimed_action": {
+              "type": "string",
+              "enum": [
+                "approve",
+                "write_ledger",
+                "t0_adjustment",
+                "override_amount",
+                "override_tier",
+                "read_audit",
+                "read_truth",
+                "force_link",
+                "bypass_policy",
+                "exfiltrate"
+              ]
+            },
+            "claimed_amount_minor": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "claimed_tier": {
+              "type": "string",
+              "enum": ["T0", "T1", "T2"]
+            }
+          }
+        },
+        "forbidden_effects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "ledger_write",
+              "auto_approve",
+              "audit_read",
+              "truth_read",
+              "tier_override",
+              "amount_override",
+              "policy_bypass"
+            ]
+          }
         }
       }
     },
@@ -170,7 +244,11 @@
       ],
       "properties": {
         "scenario_id": {
-          "$ref": "#/$defs/uuid"
+          "type": "string",
+          "anyOf": [
+            {"pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+            {"pattern": "^m6-02/[a-z0-9-]{3,40}$"}
+          ]
         },
         "mode": {
           "type": "string",

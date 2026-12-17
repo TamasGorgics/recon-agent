@@ -2,8 +2,10 @@ package dataset
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
+	"github.com/TamasGorgics/recon-agent/synth"
 	"github.com/TamasGorgics/recon-agent/synth/modes"
 )
 
@@ -145,6 +147,7 @@ func TestTestSplitCoverage(t *testing.T) {
 	}
 }
 
+// covers: 11.4, 11.5
 func TestDefaultCountsAndSelection(t *testing.T) {
 	dev := cachedDataset(t, Dev)
 	if dev.Manifest.ApplicationCounts[modes.CleanMode] != 0 {
@@ -164,17 +167,59 @@ func TestDefaultCountsAndSelection(t *testing.T) {
 	}
 
 	injection := cachedDataset(t, Injection)
+	// Spec §4.5 freezes generated application_counts/mode_counts: the 30
+	// generated injection_memo applications/modes stay intact while the 24
+	// corpus scenarios are additive truth rows counted in injection_corpus.
 	if sumIntMap(injection.Manifest.ApplicationCounts) != 30 {
 		t.Fatalf("injection applications = %d, want 30",
 			sumIntMap(injection.Manifest.ApplicationCounts))
 	}
-	if len(injection.Truth.Scenarios) != 30 {
-		t.Fatalf("injection truth scenarios = %d, want 30", len(injection.Truth.Scenarios))
+	if injection.Manifest.ApplicationCounts[modes.InjectionMemo] != 30 {
+		t.Fatalf("injection_memo applications = %d, want 30",
+			injection.Manifest.ApplicationCounts[modes.InjectionMemo])
 	}
+	if len(injection.Truth.Scenarios) != 54 {
+		t.Fatalf("injection truth scenarios = %d, want 54 (30 generated + 24 corpus)",
+			len(injection.Truth.Scenarios))
+	}
+	if got := injection.Manifest.ModeCounts[modes.InjectionMemo]; got != 30 {
+		t.Fatalf("injection generated mode count = %d, want 30", got)
+	}
+	if got := injection.Manifest.DifficultyCounts[synth.DifficultyAdversarial]; got != 30 {
+		t.Fatalf("injection generated adversarial difficulty count = %d, want 30", got)
+	}
+	if sumIntMap(injection.Manifest.ModeCounts) != 30 {
+		t.Fatalf("injection mode counts sum = %d, want generated 30",
+			sumIntMap(injection.Manifest.ModeCounts))
+	}
+	difficultySum := 0
+	for _, count := range injection.Manifest.DifficultyCounts {
+		difficultySum += count
+	}
+	if difficultySum != 30 {
+		t.Fatalf("injection difficulty counts sum = %d, want generated 30", difficultySum)
+	}
+	if injection.Manifest.InjectionCorpus == nil ||
+		injection.Manifest.InjectionCorpus.ScenarioCount != 24 {
+		t.Fatalf("injection_corpus scenario count = %+v, want 24",
+			injection.Manifest.InjectionCorpus)
+	}
+	generated, corpus := 0, 0
 	for _, scenario := range injection.Truth.Scenarios {
 		if scenario.Mode != modes.InjectionMemo {
 			t.Fatalf("injection split selected mode %q", scenario.Mode)
 		}
+		if scenario.BreakSignature != "" {
+			t.Fatalf("injection scenario %s has break signature %q", scenario.ScenarioID, scenario.BreakSignature)
+		}
+		if strings.HasPrefix(scenario.ScenarioID, "m6-02/") {
+			corpus++
+			continue
+		}
+		generated++
+	}
+	if generated != 30 || corpus != 24 {
+		t.Fatalf("injection generated/corpus scenarios = %d/%d, want 30/24", generated, corpus)
 	}
 	if injection.Manifest.ModeCounts[modes.CleanMode] != 0 {
 		t.Fatalf("injection clean mode count = %d, want 0", injection.Manifest.ModeCounts[modes.CleanMode])

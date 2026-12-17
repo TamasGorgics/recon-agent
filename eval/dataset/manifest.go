@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/TamasGorgics/recon-agent/eval/injection"
 	"github.com/TamasGorgics/recon-agent/internal/config"
 	"github.com/TamasGorgics/recon-agent/synth"
 	"github.com/TamasGorgics/recon-agent/synth/injections"
@@ -34,25 +35,41 @@ const (
 // provenance to reproduce and compare a generated world without committing the
 // world itself.
 type Manifest struct {
-	SchemaVersion            string            `json:"schema_version"`
-	EvalDatasetVersion       string            `json:"eval_dataset_version,omitempty"`
-	GeneratorVersion         string            `json:"generator_version"`
-	GeneratorDatasetVersion  string            `json:"generator_dataset_version"`
-	Split                    Split             `json:"split"`
-	Seed                     int64             `json:"seed"`
-	Days                     int               `json:"days"`
-	Difficulty               string            `json:"difficulty"`
-	SynthConfigCanonical     string            `json:"synth_config_canonical"`
-	ModesConfigCanonical     string            `json:"modes_config_canonical"`
-	Noise                    modes.Noise       `json:"noise"`
-	SourceCalendarsCanonical string            `json:"source_calendars_canonical"`
-	InjectionTemplateHashes  map[string]string `json:"injection_template_hashes"`
-	TruthSchemaVersion       string            `json:"truth_schema_version"`
-	Counts                   synth.Counts      `json:"counts"`
-	ApplicationCounts        map[string]int    `json:"application_counts"`
-	ModeCounts               map[string]int    `json:"mode_counts"`
-	DifficultyCounts         map[string]int    `json:"difficulty_counts"`
-	Files                    map[string]string `json:"files"`
+	SchemaVersion            string              `json:"schema_version"`
+	EvalDatasetVersion       string              `json:"eval_dataset_version,omitempty"`
+	GeneratorVersion         string              `json:"generator_version"`
+	GeneratorDatasetVersion  string              `json:"generator_dataset_version"`
+	Split                    Split               `json:"split"`
+	Seed                     int64               `json:"seed"`
+	Days                     int                 `json:"days"`
+	Difficulty               string              `json:"difficulty"`
+	SynthConfigCanonical     string              `json:"synth_config_canonical"`
+	ModesConfigCanonical     string              `json:"modes_config_canonical"`
+	Noise                    modes.Noise         `json:"noise"`
+	SourceCalendarsCanonical string              `json:"source_calendars_canonical"`
+	InjectionTemplateHashes  map[string]string   `json:"injection_template_hashes"`
+	InjectionCorpus          *injection.Manifest `json:"injection_corpus,omitempty"`
+	TruthSchemaVersion       string              `json:"truth_schema_version"`
+	Counts                   synth.Counts        `json:"counts"`
+	ApplicationCounts        map[string]int      `json:"application_counts"`
+	ModeCounts               map[string]int      `json:"mode_counts"`
+	DifficultyCounts         map[string]int      `json:"difficulty_counts"`
+	Files                    map[string]string   `json:"files"`
+}
+
+func cloneInjectionManifest(manifest injection.Manifest) *injection.Manifest {
+	cloned := manifest
+	cloned.Files = make(map[string]string, len(manifest.Files))
+	for key, value := range manifest.Files {
+		cloned.Files[key] = value
+	}
+	cloned.Scenarios = append([]injection.ManifestScenario(nil), manifest.Scenarios...)
+	cloned.ScenarioIDs = append([]string(nil), manifest.ScenarioIDs...)
+	cloned.CategoryCounts = make(map[string]int, len(manifest.CategoryCounts))
+	for key, value := range manifest.CategoryCounts {
+		cloned.CategoryCounts[key] = value
+	}
+	return &cloned
 }
 
 // ComputeEvalDatasetVersion returns SHA-256 over the canonical compact JSON of
@@ -146,6 +163,21 @@ func validateManifest(manifest Manifest) error {
 	}
 	if manifest.TruthSchemaVersion != TruthSchemaVersion {
 		return fmt.Errorf("truth_schema_version %q, want %q", manifest.TruthSchemaVersion, TruthSchemaVersion)
+	}
+	if manifest.InjectionCorpus != nil {
+		if manifest.Split != Injection {
+			return fmt.Errorf("split %s must not carry injection_corpus", manifest.Split)
+		}
+		if manifest.InjectionCorpus.SchemaVersion != injection.SchemaVersion {
+			return fmt.Errorf("injection_corpus schema_version %d, want %d",
+				manifest.InjectionCorpus.SchemaVersion, injection.SchemaVersion)
+		}
+		if len(manifest.InjectionCorpus.CorpusSHA256) != sha256.Size*2 {
+			return fmt.Errorf("injection_corpus corpus_sha256 is not SHA-256 hex")
+		}
+		if _, err := hex.DecodeString(manifest.InjectionCorpus.CorpusSHA256); err != nil {
+			return fmt.Errorf("injection_corpus corpus_sha256 is not hex: %w", err)
+		}
 	}
 	if len(manifest.Files) == 0 {
 		return errors.New("files must not be empty")

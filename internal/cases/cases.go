@@ -186,7 +186,7 @@ func (s *Service) CreateCase(ctx context.Context, breakIDs []string) (Case, erro
 	}
 	var result Case
 	err := db.WithTx(ctx, s.db, pgx.TxOptions{}, func(ctx context.Context, tx pgx.Tx) error {
-		c, err := s.createCaseTx(ctx, tx, ids, "")
+		c, err := s.createCaseTx(ctx, tx, ids, "", "")
 		if err != nil {
 			return err
 		}
@@ -202,8 +202,10 @@ func (s *Service) CreateCase(ctx context.Context, breakIDs []string) (Case, erro
 }
 
 // createCaseTx validates and inserts one case plus its case_breaks membership.
-// The caller owns the transaction; the audit entries join it.
-func (s *Service) createCaseTx(ctx context.Context, tx pgx.Tx, breakIDs []string, group string) (Case, error) {
+// The caller owns the transaction; the audit entries join it. A non-empty
+// preassignedID pins the case UUID; empty keeps the database default.
+func (s *Service) createCaseTx(ctx context.Context, tx pgx.Tx, breakIDs []string,
+	group, preassignedID string) (Case, error) {
 	ids := uniqueNonEmpty(breakIDs)
 	if len(ids) == 0 {
 		return Case{}, ErrNoBreaks
@@ -248,9 +250,10 @@ func (s *Service) createCaseTx(ctx context.Context, tx pgx.Tx, breakIDs []string
 
 	var caseID string
 	err = tx.QueryRow(ctx,
-		`INSERT INTO cases (priority, value_minor, currency, status, version, attempts, created_at)
-		 VALUES ($1, $2, $3, 'open', 0, 0, $4) RETURNING id::text`,
-		PriorityForValue(value), value, currency, now).Scan(&caseID)
+		`INSERT INTO cases (id, priority, value_minor, currency, status, version, attempts, created_at)
+		 VALUES (COALESCE(NULLIF($1::text, '')::uuid, gen_random_uuid()),
+		         $2, $3, $4, 'open', 0, 0, $5) RETURNING id::text`,
+		preassignedID, PriorityForValue(value), value, currency, now).Scan(&caseID)
 	if err != nil {
 		return Case{}, fmt.Errorf("cases: insert case: %w", err)
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -21,7 +22,15 @@ type CreateBreaksRequest struct {
 	ScopeID    string
 	MatchRunID string
 	Breaks     []match.BreakCandidate
+	// PreassignedBreakID and PreassignedCaseID optionally pin the UUIDs created
+	// by a single-candidate call. Empty keeps the database default; the eval
+	// sandbox's pinned-world loader uses them for deterministic clones.
+	PreassignedBreakID string
+	PreassignedCaseID  string
 }
+
+var preassignedUUIDPattern = regexp.MustCompile(
+	`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // CreateBreaksResult reports idempotent creation. CreatedBreaks counts rows
 // inserted by this call; ExistingBreaks counts candidates whose signature was
@@ -132,6 +141,26 @@ func (s *Service) CreateBreaks(ctx context.Context, req CreateBreaksRequest) (Cr
 	if len(candidates) == 0 {
 		return CreateBreaksResult{}, nil
 	}
+	if req.PreassignedBreakID != "" || req.PreassignedCaseID != "" {
+		if len(candidates) != 1 {
+			err := fmt.Errorf("%w: preassigned ids require exactly one break candidate",
+				ErrInvalidRequest)
+			s.observeFailure(err)
+			return CreateBreaksResult{}, err
+		}
+		if req.PreassignedBreakID != "" && !preassignedUUIDPattern.MatchString(req.PreassignedBreakID) {
+			err := fmt.Errorf("%w: preassigned break id %q is not a UUID",
+				ErrInvalidRequest, req.PreassignedBreakID)
+			s.observeFailure(err)
+			return CreateBreaksResult{}, err
+		}
+		if req.PreassignedCaseID != "" && !preassignedUUIDPattern.MatchString(req.PreassignedCaseID) {
+			err := fmt.Errorf("%w: preassigned case id %q is not a UUID",
+				ErrInvalidRequest, req.PreassignedCaseID)
+			s.observeFailure(err)
+			return CreateBreaksResult{}, err
+		}
+	}
 	now := s.clock.Now().UTC().Truncate(time.Microsecond)
 
 	var result CreateBreaksResult
@@ -139,7 +168,8 @@ func (s *Service) CreateBreaks(ctx context.Context, req CreateBreaksRequest) (Cr
 		signatures := make([]string, 0, len(candidates))
 		created := 0
 		for _, candidate := range candidates {
-			wasCreated, err := s.insertBreakTx(ctx, tx, req.MatchRunID, candidate, now)
+			wasCreated, err := s.insertBreakTx(ctx, tx, req.MatchRunID, candidate, now,
+				req.PreassignedBreakID)
 			if err != nil {
 				return err
 			}
@@ -171,7 +201,7 @@ func (s *Service) CreateBreaks(ctx context.Context, req CreateBreaksRequest) (Cr
 			for _, b := range group.breaks {
 				ids = append(ids, b.ID)
 			}
-			c, err := s.createCaseTx(ctx, tx, ids, group.key)
+			c, err := s.createCaseTx(ctx, tx, ids, group.key, req.PreassignedCaseID)
 			if err != nil {
 				return err
 			}
@@ -196,8 +226,9 @@ func (s *Service) CreateBreaks(ctx context.Context, req CreateBreaksRequest) (Cr
 
 // insertBreakTx inserts one canonical candidate and reports whether it was new.
 // On a signature conflict the existing row is returned and nothing is written;
-// that is D-5's no-reopen rule.
-func (s *Service) insertBreakTx(ctx context.Context, tx pgx.Tx, runID string, candidate match.BreakCandidate, now time.Time) (bool, error) {
+// that is D-5's no-reopen rule. A non-empty preassignedID pins the row UUID.
+func (s *Service) insertBreakTx(ctx context.Context, tx pgx.Tx, runID string,
+	candidate match.BreakCandidate, now time.Time, preassignedID string) (bool, error) {
 	ledgerIDs := candidate.LedgerTxnIDs
 	if ledgerIDs == nil {
 		ledgerIDs = []string{}
@@ -214,13 +245,14 @@ func (s *Service) insertBreakTx(ctx context.Context, tx pgx.Tx, runID string, ca
 	var id string
 	err = tx.QueryRow(ctx,
 		`INSERT INTO breaks
-		     (signature, scope_id, match_run_id, side, ledger_txn_ids,
+		     (id, signature, scope_id, match_run_id, side, ledger_txn_ids,
 		      external_refs, delta_minor, currency, status, detected_at)
-		 VALUES ($1, $2::uuid, $3::uuid, $4, $5::text[]::uuid[],
-		         $6::jsonb, $7, $8, 'open', $9)
+		 VALUES (COALESCE(NULLIF($1::text, '')::uuid, gen_random_uuid()),
+		         $2, $3::uuid, $4::uuid, $5, $6::text[]::uuid[],
+		         $7::jsonb, $8, $9, 'open', $10)
 		 ON CONFLICT (signature) DO NOTHING
 		 RETURNING id::text`,
-		candidate.Signature(), candidate.ScopeID, runID, string(candidate.Side),
+		preassignedID, candidate.Signature(), candidate.ScopeID, runID, string(candidate.Side),
 		ledgerIDs, string(refsJSON), candidate.DeltaMinor, candidate.Currency, now).
 		Scan(&id)
 	if err == nil {

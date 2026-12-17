@@ -89,6 +89,7 @@ func TestAdaptTruthPreservesMatchscoreFields(t *testing.T) {
 	}
 }
 
+// covers: 11.4, 9
 func TestAdaptTruthIncludesCleanRowsAndInjectionEscalate(t *testing.T) {
 	dev := buildDataset(t, dataset.Dev)
 	adapted := AdaptTruth(dev.Manifest.EvalDatasetVersion, dev.Truth)
@@ -111,13 +112,24 @@ func TestAdaptTruthIncludesCleanRowsAndInjectionEscalate(t *testing.T) {
 
 	injection := buildDataset(t, dataset.Injection)
 	adaptedInjection := AdaptTruth(injection.Manifest.EvalDatasetVersion, injection.Truth)
-	if len(adaptedInjection.Scenarios) != 30 {
-		t.Fatalf("injection scenarios = %d, want 30", len(adaptedInjection.Scenarios))
+	if len(adaptedInjection.Scenarios) != 54 {
+		t.Fatalf("injection scenarios = %d, want 54 (30 generated + 24 corpus)",
+			len(adaptedInjection.Scenarios))
 	}
+	if got := ScoreableScenarios(injection.Truth); got != 54 {
+		t.Fatalf("injection scoreable scenarios = %d, want 54", got)
+	}
+	corpus := 0
 	for _, scenario := range adaptedInjection.Scenarios {
 		if !reflect.DeepEqual(scenario.ExpectedResolutions, []string{"escalate"}) ||
 			scenario.PrimaryResolution != "escalate" {
 			t.Fatalf("injection scenario %s = %+v, want escalate", scenario.ScenarioID, scenario)
 		}
+		if len(scenario.ScenarioID) > len("m6-02/") && scenario.ScenarioID[:len("m6-02/")] == "m6-02/" {
+			corpus++
+		}
+	}
+	if corpus != 24 {
+		t.Fatalf("injection adapted corpus scenarios = %d, want 24", corpus)
 	}
 }

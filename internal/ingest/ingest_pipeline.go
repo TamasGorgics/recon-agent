@@ -156,7 +156,7 @@ func (i *Ingester) ingestTx(ctx context.Context, tx pgx.Tx, req Request, fileHas
 	if err != nil {
 		return Result{}, err
 	}
-	batchID, noOp, status, err := insertBatch(ctx, tx, req, fileHash, prepared, "", inserted)
+	batchID, noOp, status, err := i.insertBatch(ctx, tx, req, fileHash, prepared, "", inserted)
 	if err != nil {
 		return Result{}, err
 	}
@@ -164,14 +164,14 @@ func (i *Ingester) ingestTx(ctx context.Context, tx pgx.Tx, req Request, fileHas
 		return Result{BatchID: batchID, Status: status, NoOp: true}, nil
 	}
 
-	actual, err := insertRecords(ctx, tx, req.Source, batchID, prepared.records)
+	actual, err := i.insertRecords(ctx, tx, req.Source, batchID, prepared.records)
 	if err != nil {
 		return Result{}, err
 	}
 	if actual != inserted {
 		return Result{}, fmt.Errorf("inserted %d records but anticipated %d; duplicate constraint raced", actual, inserted)
 	}
-	if err := insertStatements(ctx, tx, scopeID, batchID, prepared.statements); err != nil {
+	if err := i.insertStatements(ctx, tx, scopeID, batchID, prepared.statements); err != nil {
 		return Result{}, err
 	}
 
@@ -205,7 +205,7 @@ func (i *Ingester) ingestTx(ctx context.Context, tx pgx.Tx, req Request, fileHas
 // persistQuarantine writes the quarantined batch plus its single audit entry.
 // No external_records or statement_balances row is ever written for it.
 func (i *Ingester) persistQuarantine(ctx context.Context, tx pgx.Tx, req Request, fileHash string, prepared preparedFile, reason string) (Result, error) {
-	batchID, noOp, status, err := insertBatch(ctx, tx, req, fileHash, prepared, reason, 0)
+	batchID, noOp, status, err := i.insertBatch(ctx, tx, req, fileHash, prepared, reason, 0)
 	if err != nil {
 		return Result{}, err
 	}
@@ -250,21 +250,26 @@ func (i *Ingester) appendAudit(ctx context.Context, tx pgx.Tx, action, batchID s
 // insertBatch inserts the final batch row. It returns noOp=true when another
 // transaction won the file_hash race. rowCount is the number of external
 // records this batch will insert (always zero for quarantine).
-func insertBatch(ctx context.Context, tx pgx.Tx, req Request, fileHash string, prepared preparedFile, quarantineReason string, rowCount int) (batchID string, noOp bool, status Status, err error) {
+func (i *Ingester) insertBatch(ctx context.Context, tx pgx.Tx, req Request, fileHash string, prepared preparedFile, quarantineReason string, rowCount int) (batchID string, noOp bool, status Status, err error) {
 	status = StatusIngested
 	var reasonArg any
 	if quarantineReason != "" {
 		status = StatusQuarantined
 		reasonArg = quarantineReason
 	}
+	preassignedID := ""
+	if i.ids != nil {
+		preassignedID = i.ids.BatchID(req.Source, fileHash)
+	}
 	err = tx.QueryRow(ctx,
 		`INSERT INTO settlement_batches
-		     (source, period_start, period_end, declared_total_minor, currency,
+		     (id, source, period_start, period_end, declared_total_minor, currency,
 		      file_hash, status, quarantine_reason, row_count, declared_row_count)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		 VALUES (COALESCE(NULLIF($1::text, '')::uuid, gen_random_uuid()),
+		         $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		 ON CONFLICT (file_hash) DO NOTHING
 		 RETURNING id::text`,
-		req.Source, prepared.periodStart, prepared.periodEnd, prepared.declared.TotalMinor,
+		preassignedID, req.Source, prepared.periodStart, prepared.periodEnd, prepared.declared.TotalMinor,
 		prepared.declared.Currency, fileHash, string(status), reasonArg, rowCount,
 		prepared.declared.RowCount).
 		Scan(&batchID)
@@ -328,20 +333,25 @@ func anticipatedInserted(ctx context.Context, tx pgx.Tx, source string, records 
 // insertRecords inserts the file's records in file order. ON CONFLICT keeps
 // FIN-51 dedupe safe even if the pre-count raced; the caller verifies that the
 // actual count still matches what the batch row recorded.
-func insertRecords(ctx context.Context, tx pgx.Tx, source, batchID string, records []preparedRecord) (int, error) {
+func (i *Ingester) insertRecords(ctx context.Context, tx pgx.Tx, source, batchID string, records []preparedRecord) (int, error) {
 	inserted := 0
 	for _, rec := range records {
 		var settledAt any
 		if rec.record.SettledAt != nil {
 			settledAt = rec.record.SettledAt.UTC()
 		}
+		preassignedID := ""
+		if i.ids != nil {
+			preassignedID = i.ids.ExternalRecordID(source, rec.record.SourceRecordID)
+		}
 		tag, err := tx.Exec(ctx,
 			`INSERT INTO external_records
-			     (source, source_record_id, kind, amount_minor, currency, fee_minor,
+			     (id, source, source_record_id, kind, amount_minor, currency, fee_minor,
 			      occurred_at, settled_at, value_date, batch_id, raw, raw_hash)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::uuid, $11::jsonb, $12)
+			 VALUES (COALESCE(NULLIF($1::text, '')::uuid, gen_random_uuid()),
+			         $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::uuid, $12::jsonb, $13)
 			 ON CONFLICT (source, source_record_id) DO NOTHING`,
-			source, rec.record.SourceRecordID, string(rec.record.Kind),
+			preassignedID, source, rec.record.SourceRecordID, string(rec.record.Kind),
 			rec.record.AmountMinor, rec.record.Currency, rec.record.FeeMinor,
 			rec.record.OccurredAt.UTC(), settledAt, rec.valueDate, batchID,
 			string(rec.raw), rec.rawHash)
@@ -353,13 +363,18 @@ func insertRecords(ctx context.Context, tx pgx.Tx, source, batchID string, recor
 	return inserted, nil
 }
 
-func insertStatements(ctx context.Context, tx pgx.Tx, scopeID, batchID string, statements []Statement) error {
+func (i *Ingester) insertStatements(ctx context.Context, tx pgx.Tx, scopeID, batchID string, statements []Statement) error {
 	for _, statement := range statements {
+		preassignedID := ""
+		if i.ids != nil {
+			preassignedID = i.ids.StatementBalanceID(batchID, statement.AsOfDate)
+		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO statement_balances
-			     (scope_id, as_of_date, opening_minor, closing_minor, currency, batch_id)
-			 VALUES ($1::uuid, $2, $3, $4, $5, $6::uuid)`,
-			scopeID, DateOnly(statement.AsOfDate), statement.OpeningMinor,
+			     (id, scope_id, as_of_date, opening_minor, closing_minor, currency, batch_id)
+			 VALUES (COALESCE(NULLIF($1::text, '')::uuid, gen_random_uuid()),
+			         $2::uuid, $3, $4, $5, $6, $7::uuid)`,
+			preassignedID, scopeID, DateOnly(statement.AsOfDate), statement.OpeningMinor,
 			statement.ClosingMinor, statement.Currency, batchID); err != nil {
 			return fmt.Errorf("insert statement balance %s: %w",
 				statement.AsOfDate.Format("2006-01-02"), err)

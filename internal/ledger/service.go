@@ -64,6 +64,10 @@ func (d Direction) valid() bool {
 // positive; Direction carries the sign, matching ledger_entries. Amounts are
 // integer minor units and never floating point (FIN-01, FIN-05).
 type Line struct {
+	// ID optionally preassigns the ledger_entries UUID for this line. Empty
+	// keeps the database default. It exists for the eval sandbox's pinned-world
+	// loader and is ignored by production callers.
+	ID string
 	// AccountID is the accounts.id UUID.
 	AccountID string
 	// Direction is debit or credit.

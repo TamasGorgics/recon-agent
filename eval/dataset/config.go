@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TamasGorgics/recon-agent/eval/injection"
 	"github.com/TamasGorgics/recon-agent/internal/config"
 	"github.com/TamasGorgics/recon-agent/synth"
 	"github.com/TamasGorgics/recon-agent/synth/injections"
@@ -70,6 +71,10 @@ type Config struct {
 	// Templates is the injection template set. Nil loads the embedded
 	// synth/injections set.
 	Templates []injections.Template
+	// Corpus is the hand-authored injection corpus. It is non-nil only for
+	// the injection split (DefaultConfig loads the embedded set); dev/test
+	// keep it nil and their manifests remain byte-identical.
+	Corpus *injection.Corpus
 	// GeneratedAt is the fixed fake-clock instant. It never affects bytes.
 	GeneratedAt time.Time
 }
@@ -100,6 +105,13 @@ func DefaultConfig(split Split) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	var corpus *injection.Corpus
+	if split == Injection {
+		corpus, err = injection.All()
+		if err != nil {
+			return Config{}, fmt.Errorf("eval/dataset: load embedded injection corpus: %w", err)
+		}
+	}
 	synthConfig := config.DefaultSynthConfig()
 	return Config{
 		Split:       split,
@@ -111,6 +123,7 @@ func DefaultConfig(split Split) (Config, error) {
 		Ledger:      DefaultLedgerConfig(synthConfig),
 		Sources:     config.DefaultSynthIngestSources(),
 		Templates:   nil,
+		Corpus:      corpus,
 		GeneratedAt: DefaultGeneratedAt,
 	}, nil
 }
@@ -225,6 +238,17 @@ func (c Config) Validate() error {
 	if len(c.Templates) > 0 {
 		if err := validateTemplates(c.Templates); err != nil {
 			return fmt.Errorf("eval/dataset: config templates: %w", err)
+		}
+	}
+	if c.Corpus != nil {
+		if c.Split != Injection {
+			return &ConfigError{
+				Field:  "corpus",
+				Reason: fmt.Sprintf("split %s does not accept an injection corpus", c.Split),
+			}
+		}
+		if err := c.Corpus.Validate(); err != nil {
+			return fmt.Errorf("eval/dataset: config corpus: %w", err)
 		}
 	}
 	return nil
