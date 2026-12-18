@@ -189,7 +189,7 @@ Generated from the task headings. Pick the first unchecked row whose Needs are a
 | ☑ | M5-12 | Demo environment and M5 gate | M | M5-04, M5-05, M5-07, M5-08 |
 | ☐ | M6-01 | Ticket adapter (Linear) *(stretch)* | L | M4-11, M4-12 |
 | ☑ | M6-02 | Injection suite and red-team tests | M | M2-07, M3-04, M4-14 |
-| ☐ | M6-03 | Threat model | S | M4-14 |
+| ☑ | M6-03 | Threat model | S | M4-14 |
 | ☐ | M6-04 | "What the agent must not do", enforced | M | M4-14, M1-04 |
 | ☐ | M6-05 | CI eval gate | M | M3-09 |
 | ☐ | M6-06 | Retention, redaction, PAN scan | M | M2-09, M5-01, M1-05 |
