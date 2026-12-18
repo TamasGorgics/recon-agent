@@ -7,14 +7,15 @@ TEST_DATABASE_URL ?= $(DATABASE_URL)
 export DATABASE_URL := $(DATABASE_URL)
 export TEST_DATABASE_URL := $(TEST_DATABASE_URL)
 
-.PHONY: help build lint lint-negative test test-integration test-live test-fault test-demo db-up db-down migrate test-db-clean verify fin-coverage must-not demo demo-down demo-reset demo-m1 demo-m2 demo-ops demo-quality
+.PHONY: help build lint lint-negative threat-model-check test test-integration test-live test-fault test-demo db-up db-down migrate test-db-clean verify fin-coverage must-not demo demo-down demo-reset demo-m1 demo-m2 demo-ops demo-quality
 
 help:
 	@echo "Targets:"
 	@printf '  %-16s %s\n' 'help' 'list targets'
 	@printf '  %-16s %s\n' 'build' 'go build ./...'
-	@printf '  %-16s %s\n' 'lint' 'go vet + floatlint + migrationlint + golangci-lint v2.15.0 + scripts/lint-negative.sh'
+	@printf '  %-16s %s\n' 'lint' 'go vet + floatlint + migrationlint + golangci-lint v2.15.0 + scripts/lint-negative.sh + scripts/check-threat-model.sh'
 	@printf '  %-16s %s\n' 'lint-negative' 'scripts/lint-negative.sh'
+	@printf '  %-16s %s\n' 'threat-model-check' 'scripts/check-threat-model_test.sh + scripts/check-threat-model.sh (offline)'
 	@printf '  %-16s %s\n' 'test' 'go test -race ./...'
 	@printf '  %-16s %s\n' 'test-integration' 'go test -race -tags=integration -parallel=4 -p 1 ./...'
 	@printf '  %-16s %s\n' 'test-live' 'manual live LLM test; requires OPENCODE_API_KEY'
@@ -24,7 +25,7 @@ help:
 	@printf '  %-16s %s\n' 'db-down' 'docker compose down'
 	@printf '  %-16s %s\n' 'migrate' 'go run ./cmd/recon migrate up'
 	@printf '  %-16s %s\n' 'test-db-clean' 'go run ./cmd/recon testdb clean'
-	@printf '  %-16s %s\n' 'verify' 'db-up migrate build lint test test-integration test-demo'
+	@printf '  %-16s %s\n' 'verify' 'db-up migrate build lint test test-integration test-demo threat-model-check'
 	@printf '  %-16s %s\n' 'fin-coverage' 'stub until M6-07'
 	@printf '  %-16s %s\n' 'must-not' 'stub until M6-04'
 	@printf '  %-16s %s\n' 'demo' 'full-stack demo: build image, seed, cassette pipeline, report, dashboards'
@@ -44,9 +45,14 @@ lint:
 	go run ./tools/migrationlint ./migrations
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run
 	./scripts/lint-negative.sh
+	./scripts/check-threat-model.sh
 
 lint-negative:
 	./scripts/lint-negative.sh
+
+threat-model-check:
+	./scripts/check-threat-model_test.sh
+	./scripts/check-threat-model.sh
 
 test:
 	go test -race ./...
@@ -79,7 +85,7 @@ migrate:
 test-db-clean:
 	go run ./cmd/recon testdb clean
 
-verify: db-up migrate build lint test test-integration test-demo
+verify: db-up migrate build lint test test-integration test-demo threat-model-check
 	@echo "verify: OK"
 
 fin-coverage:
