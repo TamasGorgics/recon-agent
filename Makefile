@@ -13,7 +13,7 @@ help:
 	@echo "Targets:"
 	@printf '  %-16s %s\n' 'help' 'list targets'
 	@printf '  %-16s %s\n' 'build' 'go build ./...'
-	@printf '  %-16s %s\n' 'lint' 'go vet + floatlint + migrationlint + golangci-lint v2.15.0 + scripts/lint-negative.sh + scripts/check-threat-model.sh'
+	@printf '  %-16s %s\n' 'lint' 'go vet + floatlint + migrationlint + golangci-lint v2.15.0 + scripts/depguard-negative.sh + scripts/lint-negative.sh + scripts/check-threat-model.sh'
 	@printf '  %-16s %s\n' 'lint-negative' 'scripts/lint-negative.sh'
 	@printf '  %-16s %s\n' 'threat-model-check' 'scripts/check-threat-model_test.sh + scripts/check-threat-model.sh (offline)'
 	@printf '  %-16s %s\n' 'test' 'go test -race ./...'
@@ -25,9 +25,9 @@ help:
 	@printf '  %-16s %s\n' 'db-down' 'docker compose down'
 	@printf '  %-16s %s\n' 'migrate' 'go run ./cmd/recon migrate up'
 	@printf '  %-16s %s\n' 'test-db-clean' 'go run ./cmd/recon testdb clean'
-	@printf '  %-16s %s\n' 'verify' 'db-up migrate build lint test test-integration test-demo threat-model-check'
+	@printf '  %-16s %s\n' 'verify' 'db-up migrate build lint test test-integration test-demo threat-model-check must-not'
 	@printf '  %-16s %s\n' 'fin-coverage' 'stub until M6-07'
-	@printf '  %-16s %s\n' 'must-not' 'stub until M6-04'
+	@printf '  %-16s %s\n' 'must-not' 'scripts/must-not.sh (needs Postgres: db-up migrate; also runs in CI)'
 	@printf '  %-16s %s\n' 'demo' 'full-stack demo: build image, seed, cassette pipeline, report, dashboards'
 	@printf '  %-16s %s\n' 'demo-down' 'stop the demo stack; volumes and artifacts preserved'
 	@printf '  %-16s %s\n' 'demo-reset' 'stop the demo stack, remove its volumes and artifacts/demo'
@@ -44,6 +44,7 @@ lint:
 	go run ./tools/floatlint ./...
 	go run ./tools/migrationlint ./migrations
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run
+	./scripts/depguard-negative.sh
 	./scripts/lint-negative.sh
 	./scripts/check-threat-model.sh
 
@@ -85,7 +86,7 @@ migrate:
 test-db-clean:
 	go run ./cmd/recon testdb clean
 
-verify: db-up migrate build lint test test-integration test-demo threat-model-check
+verify: db-up migrate build lint test test-integration test-demo threat-model-check must-not
 	@echo "verify: OK"
 
 fin-coverage:
@@ -93,8 +94,7 @@ fin-coverage:
 	@exit 1
 
 must-not:
-	@printf '%s\n' 'target must-not: not implemented until M6-04' >&2
-	@exit 1
+	./scripts/must-not.sh
 
 demo:
 	./scripts/demo.sh up

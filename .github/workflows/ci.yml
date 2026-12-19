@@ -21,8 +21,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      # make lint runs go vet, floatlint, migrationlint, golangci-lint, and the
-      # forbidigo negative checks (M1-02).
+      # make lint runs go vet, floatlint, migrationlint, golangci-lint
+      # (including the depguard rule and its negative fixture, M6-04), the
+      # forbidigo negative checks (M1-02), and the threat-model doc check.
       - run: make build lint
 
   unit:
@@ -64,6 +65,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: make migrate test-integration
+      - run: make must-not
       # M1-16 gate: TestMilestone1Gate runs under test-integration above; this
       # also exercises the documented CLI demo path against the same Postgres.
       - run: make demo-m1

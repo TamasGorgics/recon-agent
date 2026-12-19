@@ -3,8 +3,36 @@ version: "2"
 linters:
   default: standard
   enable:
+    - depguard
     - forbidigo
   settings:
+    depguard:
+      rules:
+        agent-tools-no-network:
+          # Agent tool implementations must not make external network calls.
+          # The only network-family import allowed is net/url for building
+          # local schema $id values (no dialing); see internal/agent/tools.
+          list-mode: lax
+          files:
+            - "**/internal/agent/tools/**"
+          deny:
+            - pkg: "net"
+              desc: "agent tools must not make external network calls (net/url is allowed for local schema IDs)"
+            - pkg: "golang.org/x/net"
+              desc: "agent tools must not make external network calls"
+            - pkg: "google.golang.org/grpc"
+              desc: "agent tools must not make gRPC calls"
+            - pkg: "github.com/go-chi/chi"
+              desc: "agent tools must not import the HTTP router"
+            - pkg: "github.com/prometheus/client_golang"
+              desc: "agent tools must not export metrics or serve HTTP"
+            - pkg: "go.opentelemetry.io/otel/exporters"
+              desc: "agent tools must not export telemetry over the network"
+            - pkg: "github.com/chromedp"
+              desc: "agent tools must not drive a browser or make network calls"
+          allow:
+            # url.PathEscape builds local schema $id values; no dialing.
+            - "net/url"
     forbidigo:
       analyze-types: true
       forbid:
