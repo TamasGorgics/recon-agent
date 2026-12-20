@@ -77,4 +77,4 @@ jobs:
     if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
-      - run: 'echo "TODO: fin-coverage (M6-07), eval gate (M6-05)"'
+      - run: 'echo "TODO: fin-coverage (M6-07)"'
