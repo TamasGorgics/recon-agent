@@ -1,0 +1,145 @@
+name: eval-live
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      model:
+        type: choice
+        default: deepseek-v4.1-flash
+        options:
+          - deepseek-v4.1-flash
+          - glm-5.3-flash
+      prompt:
+        type: choice
+        default: v1
+        options:
+          - v1
+          - v2
+      suite:
+        type: choice
+        default: agent
+        options:
+          - agent
+          - e2e
+      max_cost_usd:
+        type: string
+        default: '4.00'
+      concurrency:
+        type: string
+        default: '4'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-live
+  cancel-in-progress: false
+
+jobs:
+  eval-live:
+    name: eval-live
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    services:
+      postgres:
+        image: postgres:16.15
+        env:
+          POSTGRES_USER: recon
+          POSTGRES_PASSWORD: recon
+          POSTGRES_DB: recon
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U recon -d recon"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://recon:recon@localhost:5432/recon?sslmode=disable
+      TEST_DATABASE_URL: postgres://recon:recon@localhost:5432/recon?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Workflow and cassette contract test
+        shell: bash
+        run: go test ./cmd/recon-eval -run TestWorkflowContracts -count=1
+      - name: Migrate database
+        shell: bash
+        run: make migrate
+      - name: Validate dispatch inputs
+        shell: bash
+        env:
+          MODEL: "${{ inputs.model || 'deepseek-v4.1-flash' }}"
+          PROMPT: "${{ inputs.prompt || 'v1' }}"
+          SUITE: "${{ inputs.suite || 'agent' }}"
+          CAP: "${{ inputs.max_cost_usd || '4.00' }}"
+          CONC: "${{ inputs.concurrency || '4' }}"
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$CAP" | grep -Eq '^[0-9]+(\.[0-9]+)?$'; then
+            echo "eval-live: max_cost_usd must be a positive decimal" >&2
+            exit 1
+          fi
+          if ! awk -v cap="$CAP" 'BEGIN { exit !(cap + 0 > 0) }'; then
+            echo "eval-live: max_cost_usd must be > 0" >&2
+            exit 1
+          fi
+          if ! printf '%s' "$CONC" | grep -Eq '^[1-9][0-9]*$'; then
+            echo "eval-live: concurrency must be a positive integer" >&2
+            exit 1
+          fi
+          case "$MODEL" in
+            deepseek-v4.1-flash|glm-5.3-flash) ;;
+            *) echo "eval-live: unsupported model" >&2; exit 1 ;;
+          esac
+          case "$PROMPT" in
+            v1|v2) ;;
+            *) echo "eval-live: unsupported prompt" >&2; exit 1 ;;
+          esac
+          case "$SUITE" in
+            agent|e2e) ;;
+            *) echo "eval-live: unsupported suite" >&2; exit 1 ;;
+          esac
+      - name: Run live eval on test split
+        shell: bash
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          MODEL: "${{ inputs.model || 'deepseek-v4.1-flash' }}"
+          PROMPT: "${{ inputs.prompt || 'v1' }}"
+          SUITE: "${{ inputs.suite || 'agent' }}"
+          CAP: "${{ inputs.max_cost_usd || '4.00' }}"
+          CONC: "${{ inputs.concurrency || '4' }}"
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/eval-live"
+          [ -n "${OPENCODE_API_KEY:-}" ] || { echo 'eval-live: OPENCODE_API_KEY secret is missing' >&2; exit 1; }
+          go run ./cmd/recon-eval run --suite "$SUITE" --split test --seed 2 --model "$MODEL" --prompt "$PROMPT" --llm live --max-cost-usd "$CAP" --concurrency "$CONC" | tee "$RUNNER_TEMP/eval-live/replay.log"
+          sed -n 's/^run \([0-9a-f-]\{36\}\):.*/\1/p' "$RUNNER_TEMP/eval-live/replay.log" > "$RUNNER_TEMP/eval-live/run_ids"
+          count=$(sed '/^$/d' "$RUNNER_TEMP/eval-live/run_ids" | wc -l | tr -d ' ')
+          if [ "$count" -lt 1 ]; then
+            echo "eval-live: no run <uuid>: line found in replay.log" >&2
+            exit 1
+          fi
+      - name: Build report for each run
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r id; do
+            [ -n "$id" ] || continue
+            mkdir -p "$RUNNER_TEMP/eval-live/$id"
+            go run ./cmd/recon-eval report --run "$id" --out-dir "$RUNNER_TEMP/eval-live/$id"
+          done < "$RUNNER_TEMP/eval-live/run_ids"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-live-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/eval-live/**/report.md
+            ${{ runner.temp }}/eval-live/**/report.json
+            ${{ runner.temp }}/eval-live/replay.log
+          if-no-files-found: warn
