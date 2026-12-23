@@ -17,6 +17,7 @@ import (
 
 	"github.com/TamasGorgics/recon-agent/internal/audit"
 	"github.com/TamasGorgics/recon-agent/internal/db"
+	"github.com/TamasGorgics/recon-agent/internal/redact"
 )
 
 // preparedRecord is a canonical record after contract validation and value
@@ -333,6 +334,11 @@ func anticipatedInserted(ctx context.Context, tx pgx.Tx, source string, records 
 // insertRecords inserts the file's records in file order. ON CONFLICT keeps
 // FIN-51 dedupe safe even if the pre-count raced; the caller verifies that the
 // actual count still matches what the batch row recorded.
+//
+// New rows store a masked copy of raw: account-like JSON keys drop to
+// last-four and PAN/IBAN strings in other values are masked by the shared
+// redactor. raw_hash stays the SHA-256 of the original source payload computed
+// in prepareRecord, preserving provenance.
 func (i *Ingester) insertRecords(ctx context.Context, tx pgx.Tx, source, batchID string, records []preparedRecord) (int, error) {
 	inserted := 0
 	for _, rec := range records {
@@ -344,6 +350,15 @@ func (i *Ingester) insertRecords(ctx context.Context, tx pgx.Tx, source, batchID
 		if i.ids != nil {
 			preassignedID = i.ids.ExternalRecordID(source, rec.record.SourceRecordID)
 		}
+		raw := rec.raw
+		maskedRaw, changed, maskErr := redact.MaskJSONBytes(rec.raw)
+		if maskErr != nil {
+			return 0, fmt.Errorf("mask external record %q raw: %w",
+				rec.record.SourceRecordID, maskErr)
+		}
+		if changed {
+			raw = maskedRaw
+		}
 		tag, err := tx.Exec(ctx,
 			`INSERT INTO external_records
 			     (id, source, source_record_id, kind, amount_minor, currency, fee_minor,
@@ -354,7 +369,7 @@ func (i *Ingester) insertRecords(ctx context.Context, tx pgx.Tx, source, batchID
 			preassignedID, source, rec.record.SourceRecordID, string(rec.record.Kind),
 			rec.record.AmountMinor, rec.record.Currency, rec.record.FeeMinor,
 			rec.record.OccurredAt.UTC(), settledAt, rec.valueDate, batchID,
-			string(rec.raw), rec.rawHash)
+			string(raw), rec.rawHash)
 		if err != nil {
 			return 0, fmt.Errorf("insert external record %q: %w", rec.record.SourceRecordID, err)
 		}

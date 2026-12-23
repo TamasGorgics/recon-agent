@@ -1,0 +1,5 @@
+2026-12-22T10:15:30Z level=info request_id=550e8400-e29b-41d4-a716-446655440000 msg="synthetic clean fixture start"
+2026-12-22T10:15:31Z level=info non_luhn_digits=4242 4242 4242 4241 memo="synthetic non-Luhn 16-digit run"
+2026-12-22T10:15:32Z level=info non_luhn_compact=4242424242424241 memo="synthetic non-Luhn compact run"
+2026-12-22T10:15:33Z level=info trace_id=0123456789abcdef0123456789abcdef msg="synthetic 32-hex trace id"
+2026-12-22T10:15:34Z level=info amount_minor=1299 currency=USD account=psp_clearing_usd masked_pan=****4242

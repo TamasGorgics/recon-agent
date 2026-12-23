@@ -246,7 +246,14 @@ func breakTitle(side match.BreakSide) string {
 }
 
 func buildEvidence(proposals []ProposalInput) []EvidenceItem {
-	items := make([]EvidenceItem, 0)
+	// The raw ref stays the dedup and ordering key so duplicate refs collapse
+	// and canonical ordering matches the unmasked evidence set; only the
+	// exported ID/SourceRef/Snippet fields carry redacted text.
+	type evidenceEntry struct {
+		rawRef string
+		item   EvidenceItem
+	}
+	entries := make([]evidenceEntry, 0)
 	seen := make(map[string]struct{})
 	for _, item := range sortedProposals(proposals) {
 		refs := append([]string(nil), item.Proposal.Evidence...)
@@ -261,19 +268,27 @@ func buildEvidence(proposals []ProposalInput) []EvidenceItem {
 			}
 			seen[ref] = struct{}{}
 			kind, label := evidenceKind(ref)
-			items = append(items, EvidenceItem{
-				Kind:      kind,
-				Label:     label,
-				SourceRef: redactMax(ref, 1000),
-				Snippet:   redactMax(evidenceSnippet(ref), 500),
-				At:        item.Proposal.CreatedAt.UTC(),
-				ID:        ref,
+			redactedRef := redactMax(ref, 1000)
+			entries = append(entries, evidenceEntry{
+				rawRef: ref,
+				item: EvidenceItem{
+					Kind:      kind,
+					Label:     label,
+					SourceRef: redactedRef,
+					Snippet:   redactMax(evidenceSnippet(ref), 500),
+					At:        item.Proposal.CreatedAt.UTC(),
+					ID:        redactedRef,
+				},
 			})
 		}
 	}
-	slices.SortStableFunc(items, func(a, b EvidenceItem) int {
-		return compareTimeID(a.At, a.ID, b.At, b.ID)
+	slices.SortStableFunc(entries, func(a, b evidenceEntry) int {
+		return compareTimeID(a.item.At, a.rawRef, b.item.At, b.rawRef)
 	})
+	items := make([]EvidenceItem, len(entries))
+	for index, entry := range entries {
+		items[index] = entry.item
+	}
 	return items
 }
 

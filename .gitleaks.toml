@@ -1,0 +1,33 @@
+# Gitleaks configuration for recon-agent (FIN-62).
+# Extends the default gitleaks v8 rules; no rules are disabled and no secret
+# patterns are allowlisted globally. The path allowlist below covers only
+# synthetic test/demo fixtures and cassettes that contain deliberately fake
+# credentials, synthetic PANs, or hash/key-like fixture data. Real secret
+# locations (including .env) and production code paths are never allowlisted.
+
+title = "recon-agent gitleaks config"
+description = "Default gitleaks v8 rules with a path-scoped allowlist for synthetic fixtures only."
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic-only fixtures, cassettes, and demo seeds: deliberately fake credentials/PANs or hash/idempotency-key false positives. Path regexes are anchored and limited to the listed fixture paths; no secret patterns are allowlisted."
+paths = [
+  "^tools/panscan/testdata/",
+  "^eval/cassettes/",
+  "^eval/cassette-evidence/",
+  "^eval/baselines/m3-09-test/cassettes/",
+  "^eval/baselines/m6-02-injection/cassettes/",
+  "^eval/fixtures/m2/data\\.go$",
+  "^eval/report/appendix_test\\.go$",
+  "^eval/runner/injection_baseline_test\\.go$",
+  "^eval/runner/transcript_test\\.go$",
+  "^internal/agent/proposal/key_test\\.go$",
+  "^internal/api/auth_lookup_test\\.go$",
+  "^internal/casefile/testdata/casefile/full_case\\.json$",
+  "^internal/demo/ops\\.go$",
+  "^internal/llm/redact_test\\.go$",
+  "^internal/redact/redact_test\\.go$",
+  "^internal/replay/testdata/recording_v1\\.json$",
+]

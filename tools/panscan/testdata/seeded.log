@@ -1,0 +1,5 @@
+2026-12-22T10:15:30Z level=info request_id=550e8400-e29b-41d4-a716-446655440000 amount_minor=1299 account=psp_clearing_usd msg="synthetic fixture start"
+2026-12-22T10:15:31Z level=warn card="4242 4242 4242 4242" msg="synthetic PAN fixture; not real card data"
+2026-12-22T10:15:32Z level=debug api_key=oc_sk_synthetic_fixture_do_not_use
+2026-12-22T10:15:33Z level=debug Authorization: Bearer synthetic-bearer-fixture-do-not-use
+2026-12-22T10:15:34Z level=debug x-opencode-session: ses_synthetic_fixture_session

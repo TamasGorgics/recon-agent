@@ -5,8 +5,9 @@
 // score columns. They never read tool arguments, raw tool results, memos,
 // DSNs, or API keys; the only transcript content is the already-sanitized
 // version-1 snapshot in eval_case_results.detail["transcript"]. Snapshot
-// sanitization is not full PII/PAN scrubbing; M6-06 owns retention and PAN
-// scanning (see docs/eval-report.md and spec §5.7).
+// sanitization applies shared secret redaction plus PAN/IBAN last-four masking
+// to transcript text; it is not full PII scrubbing (see docs/eval-report.md
+// and spec §5.7).
 package report
 
 import (
