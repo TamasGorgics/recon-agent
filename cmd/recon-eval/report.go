@@ -39,7 +39,9 @@ local Chrome/Chromium, and never writes PDF bytes to stdout.
 
 The report rebuilds and verifies the committed dataset and uses DATABASE_URL as
 the durable results database. Transcript content is limited to the sanitized
-snapshot v1; snapshot sanitization is not full PII/PAN scrubbing.
+snapshot v1; snapshot sanitization applies shared secret redaction plus PAN/IBAN
+last-four masking to transcript text, not full PII scrubbing. Use synthetic
+eval data only.
 `
 
 var reportUUIDPattern = regexp.MustCompile(

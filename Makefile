@@ -6,8 +6,9 @@ DATABASE_URL ?= postgres://recon:recon@localhost:$(POSTGRES_PORT)/recon?sslmode=
 TEST_DATABASE_URL ?= $(DATABASE_URL)
 export DATABASE_URL := $(DATABASE_URL)
 export TEST_DATABASE_URL := $(TEST_DATABASE_URL)
+PAN_SCAN_TARGETS ?= artifacts
 
-.PHONY: help build lint lint-negative threat-model-check test test-integration test-live test-fault test-demo db-up db-down migrate test-db-clean verify fin-coverage must-not demo demo-down demo-reset demo-m1 demo-m2 demo-ops demo-quality
+.PHONY: help build lint lint-negative threat-model-check test test-integration test-live test-fault test-demo db-up db-down migrate test-db-clean pan-scan verify fin-coverage must-not demo demo-down demo-reset demo-m1 demo-m2 demo-ops demo-quality
 
 help:
 	@echo "Targets:"
@@ -25,6 +26,7 @@ help:
 	@printf '  %-16s %s\n' 'db-down' 'docker compose down'
 	@printf '  %-16s %s\n' 'migrate' 'go run ./cmd/recon migrate up'
 	@printf '  %-16s %s\n' 'test-db-clean' 'go run ./cmd/recon testdb clean'
+	@printf '  %-16s %s\n' 'pan-scan' 'go run ./tools/panscan $(PAN_SCAN_TARGETS) (scan paths for PANs/secrets; override PAN_SCAN_TARGETS; default: artifacts)'
 	@printf '  %-16s %s\n' 'verify' 'db-up migrate build lint test test-integration test-demo threat-model-check must-not'
 	@printf '  %-16s %s\n' 'fin-coverage' 'stub until M6-07'
 	@printf '  %-16s %s\n' 'must-not' 'scripts/must-not.sh (needs Postgres: db-up migrate; also runs in CI)'
@@ -85,6 +87,9 @@ migrate:
 
 test-db-clean:
 	go run ./cmd/recon testdb clean
+
+pan-scan:
+	go run ./tools/panscan $(PAN_SCAN_TARGETS)
 
 verify: db-up migrate build lint test test-integration test-demo threat-model-check must-not
 	@echo "verify: OK"

@@ -60,6 +60,11 @@ Commands:
                    usage: recon report daily --date YYYY-MM-DD
                           [--format html|pdf] [--out PATH]
                    exit: 0 success, 2 usage/validation, 1 operational error
+  retention run    redact aged personal fields and record audit tombstones
+                   usage: recon retention run [--now RFC3339] [--dry-run] [--json]
+                          [--batch-size N]
+                   exit: 0 completed, 1 runtime failure after start,
+                   2 usage/config/connection/lock-busy error
   synth generate   write a deterministic synthetic dataset to a directory
   synth load       load a generated dataset into the database
   testdb clean     drop orphan recon_test_% databases and ephemeral login roles
@@ -114,6 +119,8 @@ func runTo(ctx context.Context, args []string, out io.Writer) error {
 		return runReplay(ctx, args[1:])
 	case "report":
 		return runReport(ctx, args[1:])
+	case "retention":
+		return runRetention(ctx, args[1:])
 	case "testdb":
 		return runTestDB(ctx, args[1:])
 	case "synth":

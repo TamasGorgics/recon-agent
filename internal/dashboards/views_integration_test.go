@@ -28,7 +28,7 @@ const (
 	// guard, so "latest" is tracked separately.
 	m505EvalViewsVersion   = 20261125120000
 	m505MigrationVersion   = 20261125130000
-	latestMigrationVersion = 20261204120000
+	latestMigrationVersion = 20261222120000
 	m505PreviousVersion    = 20261124120000
 	m504MigrationVersion   = 20261124120000
 	m504PreviousVersion    = 20261123120000

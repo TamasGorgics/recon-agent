@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/TamasGorgics/recon-agent/internal/llm"
+	"github.com/TamasGorgics/recon-agent/internal/redact"
 )
 
 // MaxErrorTextBytes bounds the error text recorded on a span.
@@ -42,11 +43,12 @@ func RecordError(span trace.Span, err error) {
 	span.SetStatus(codes.Error, message)
 }
 
-// RedactAndTruncate removes secrets with the LLM redactor, then bounds the
-// result to limit bytes at a valid UTF-8 boundary. It is used for span error
-// text; SafePayload is the separate payload hook.
+// RedactAndTruncate removes secrets with the LLM redactor, masks PAN/IBAN
+// account identifiers to last-four, then bounds the result to limit bytes at a
+// valid UTF-8 boundary. It is used for span error text; SafePayload is the
+// separate payload hook.
 func RedactAndTruncate(text string, limit int) string {
-	redacted := llm.Redact(text)
+	redacted := redact.MaskText(llm.Redact(text))
 	if limit <= 0 || len(redacted) <= limit {
 		return redacted
 	}

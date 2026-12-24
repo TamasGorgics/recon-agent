@@ -21,7 +21,7 @@ const m509MigrationVersion = 20261204120000
 // assert "the template is current" use this constant and update it with each
 // additive migration; the M5-06 constant stays pinned to that migration so its
 // own Up/Down checks keep their meaning.
-const latestMigrationVersion = m509MigrationVersion
+const latestMigrationVersion = 20261222120000
 
 // TestM509PeriodCloseMigration proves the template applied M5-09 and that
 // recon_app can update exactly the three period lifecycle columns and no

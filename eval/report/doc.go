@@ -71,6 +71,7 @@
 // raw tool results, memo text, DSNs, API keys, or session identifiers. It
 // re-applies the shared secret redaction and a 200-rune cap defensively.
 //
-// Snapshot sanitization is not full PII/PAN scrubbing. Use synthetic eval data
-// only; M6-06 owns retention, redaction and PAN scanning.
+// Snapshot sanitization applies shared secret redaction plus PAN/IBAN
+// last-four masking to transcript text; it is not full PII scrubbing. Use
+// synthetic eval data only.
 package report

@@ -73,6 +73,24 @@ jobs:
       # sets OPENCODE_API_KEY and never records cassettes.
       - run: make demo-m2
 
+  # FIN-62: gitleaks uses the default rule set plus a path-scoped allowlist for
+  # synthetic fixtures only (.gitleaks.toml). Full history is fetched so the
+  # scan can inspect every commit.
+  secret-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
   future-gates:
     if: ${{ false }}
     runs-on: ubuntu-latest

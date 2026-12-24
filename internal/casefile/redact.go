@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/TamasGorgics/recon-agent/internal/redact"
 )
 
 // RedactedPAN replaces a detected primary account number.
@@ -30,9 +32,12 @@ var memoMarkers = []string{
 	"do not print",
 }
 
-// RedactText removes known memo lines, masks PANs, strips control characters,
-// and bounds the result. It is applied inside Build to every untrusted string,
-// so no caller or renderer can bypass the hook.
+// RedactText removes known memo lines, masks mod-97-valid IBAN tokens to
+// last-four before full-PAN redaction, replaces remaining 13+ digit PAN runs
+// with RedactedPAN, strips control characters, applies shared last-four
+// masking to anything still unmasked, and bounds the result. It is applied
+// inside Build to every untrusted string, so no caller or renderer can bypass
+// the hook.
 func RedactText(value string) string {
 	return redactMax(value, MaxRedactedRunes)
 }
@@ -43,7 +48,9 @@ func redactMax(value string, max int) string {
 	}
 	value = stripControl(value)
 	value = redactMemoLines(value)
+	value = redact.MaskIBANs(value)
 	value = redactPANs(value)
+	value = redact.MaskText(value)
 	value = strings.TrimSpace(value)
 	return truncateRunes(value, max)
 }

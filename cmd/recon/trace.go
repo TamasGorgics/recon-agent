@@ -16,6 +16,7 @@ import (
 
 	"github.com/TamasGorgics/recon-agent/internal/config"
 	"github.com/TamasGorgics/recon-agent/internal/db"
+	"github.com/TamasGorgics/recon-agent/internal/redact"
 	"github.com/TamasGorgics/recon-agent/internal/traceability"
 )
 
@@ -166,13 +167,35 @@ func writeTraceJSON(out io.Writer, trace traceability.Trace) error {
 	if err != nil {
 		return fmt.Errorf("trace: encode JSON: %w", err)
 	}
-	if _, err := fmt.Fprintf(out, "%s\n", encoded); err != nil {
+	masked := redact.MaskText(string(encoded))
+	if _, err := fmt.Fprintf(out, "%s\n", masked); err != nil {
 		return fmt.Errorf("trace: write JSON: %w", err)
 	}
 	return nil
 }
 
 func writeTraceHuman(out io.Writer, trace traceability.Trace) error {
+	var rendered strings.Builder
+	if err := renderTraceHuman(&rendered, trace); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(out, maskTraceLines(rendered.String())); err != nil {
+		return fmt.Errorf("trace: write human output: %w", err)
+	}
+	return nil
+}
+
+// maskTraceLines applies last-four PAN/IBAN masking to each rendered line so
+// a digit run ending one line cannot combine with the next line into a PAN.
+func maskTraceLines(rendered string) string {
+	lines := strings.Split(rendered, "\n")
+	for index, line := range lines {
+		lines[index] = redact.MaskText(line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func renderTraceHuman(out io.Writer, trace traceability.Trace) error {
 	if trace.LedgerTxn == nil {
 		return fmt.Errorf("trace: internal error: ledger txn is missing")
 	}

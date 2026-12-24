@@ -11,5 +11,7 @@
 // known ADR 0004 residuals are expected and are not special-cased here.
 //
 // Matcher reports contain no transcripts, money, prompts, or raw tool data.
-// They are synthetic-data tooling; the report does not claim PII/PAN scrubbing.
+// They are synthetic-data tooling only. The eval report pipeline applies shared
+// secret redaction plus PAN/IBAN last-four masking to transcript text, but
+// neither report claims full PII scrubbing.
 package component

@@ -13,6 +13,7 @@ import (
 	"github.com/TamasGorgics/recon-agent/eval/score"
 	"github.com/TamasGorgics/recon-agent/internal/agent/tools"
 	"github.com/TamasGorgics/recon-agent/internal/llm"
+	"github.com/TamasGorgics/recon-agent/internal/redact"
 )
 
 const (
@@ -271,6 +272,7 @@ func sanitizeAssistant(text string) string {
 
 func redactTranscriptText(text string) string {
 	text = llm.Redact(text)
+	text = redact.MaskText(text)
 	text = transcriptDSNPattern.ReplaceAllString(text, "[REDACTED]")
 	text = transcriptPasswordPattern.ReplaceAllString(text, "password${1}[REDACTED]")
 	return text
