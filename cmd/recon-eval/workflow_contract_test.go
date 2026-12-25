@@ -27,7 +27,8 @@ const (
 )
 
 // TestWorkflowContracts locks the M6-05 CI eval gate contract: the PR gate
-// workflow, the live workflow, the future-gates TODO in ci.yml, and
+// workflow, the live workflow, the ci.yml fin-coverage gate (M6-07: no
+// future-gates job; unconditional `make fin-coverage` in the lint job), and
 // docs/cassettes.md (including all recomputed cassette totals). Every positive
 // rule is paired with an in-memory negative mutation in NegativeFixtures.
 func TestWorkflowContracts(t *testing.T) {
@@ -47,9 +48,9 @@ func TestWorkflowContracts(t *testing.T) {
 		}
 	})
 
-	t.Run("CiFutureGates", func(t *testing.T) {
+	t.Run("CiFinCoverage", func(t *testing.T) {
 		raw := readRepoText(t, root, ciWorkflowPath)
-		for _, err := range checkCiFutureGates(raw) {
+		for _, err := range checkCiFinCoverage(raw) {
 			t.Error(err)
 		}
 	})
@@ -94,8 +95,8 @@ func TestWorkflowContracts(t *testing.T) {
 			base := negativeBase(t, root, evalLiveWorkflowPath, syntheticEvalLiveWorkflow, check)
 			runNegativeFixtures(t, base, check, evalLiveNegativeFixtures())
 		})
-		t.Run("CiFutureGates", func(t *testing.T) {
-			check := func(raw string) []string { return checkCiFutureGates(raw) }
+		t.Run("CiFinCoverage", func(t *testing.T) {
+			check := func(raw string) []string { return checkCiFinCoverage(raw) }
 			base := negativeBase(t, root, ciWorkflowPath, syntheticCiWorkflow, check)
 			runNegativeFixtures(t, base, check, ciNegativeFixtures())
 		})
@@ -968,10 +969,20 @@ func checkStringInput(errs *[]string, inputs map[string]any, name, wantDefault s
 	}
 }
 
-// --- ci.yml future-gates contract ---
+// --- ci.yml fin-coverage contract (M6-07) ---
 
-func checkCiFutureGates(raw string) []string {
+func checkCiFinCoverage(raw string) []string {
 	var errs []string
+
+	// Raw-text guards run even when YAML parsing fails: the removed
+	// future-gates placeholder echoed TODO text and fin-coverage (M6-07).
+	if strings.Contains(raw, "TODO:") {
+		ruleError(&errs, "ci.todo-echo", "ci.yml must not contain TODO echo text")
+	}
+	if strings.Contains(raw, "fin-coverage (M6-07)") {
+		ruleError(&errs, "ci.fin-coverage-todo", "ci.yml must not contain the fin-coverage (M6-07) TODO echo")
+	}
+
 	doc, err := parseYAMLObject(raw)
 	if err != nil {
 		ruleError(&errs, "ci.yaml", "parse YAML: %v", err)
@@ -979,29 +990,81 @@ func checkCiFutureGates(raw string) []string {
 	}
 	jobs, ok := objectField(doc, "jobs")
 	if !ok {
-		ruleError(&errs, "ci.future-gates", "ci.yml has no jobs mapping")
+		ruleError(&errs, "ci.jobs", "ci.yml has no jobs mapping")
 		return errs
 	}
-	fg, ok := jobs["future-gates"].(map[string]any)
+
+	if _, exists := jobs["future-gates"]; exists {
+		ruleError(&errs, "ci.future-gates", "ci.yml must not keep the removed future-gates job")
+	}
+	for _, name := range sortedKeys(jobs) {
+		job, ok := jobs[name].(map[string]any)
+		if !ok {
+			continue
+		}
+		if ifVal, present := job["if"]; present && conditionIsFalse(ifVal) {
+			ruleError(&errs, "ci.job-disabled", "job %q must not be disabled (if = %v)", name, ifVal)
+		}
+	}
+	for _, required := range []string{"lint", "unit", "integration"} {
+		if _, ok := jobs[required].(map[string]any); !ok {
+			ruleError(&errs, "ci.jobs.required", "required job %q must be present", required)
+		}
+	}
+	lint, ok := jobs["lint"].(map[string]any)
 	if !ok {
-		ruleError(&errs, "ci.future-gates", "ci.yml must keep the disabled future-gates job")
 		return errs
 	}
-	if ifVal, _ := stringField(fg, "if"); strings.TrimSpace(ifVal) != "${{ false }}" {
-		ruleError(&errs, "ci.future-gates", "future-gates job if = %q, want ${{ false }}", ifVal)
+
+	steps := jobSteps(lint)
+	buildIdx := -1
+	finIdx := -1
+	var finStep map[string]any
+	for i, step := range steps {
+		run := strings.TrimSpace(stepRun(step))
+		if run == "make build lint" && buildIdx < 0 {
+			buildIdx = i
+		}
+		if finStep == nil && isFinCoverageStep(step) {
+			finIdx = i
+			finStep = step
+		}
 	}
-	var runs []string
-	for _, step := range jobSteps(fg) {
-		runs = append(runs, stepRun(step))
+	if finStep == nil {
+		ruleError(&errs, "ci.fin-coverage.missing", "lint job must run make fin-coverage")
+		return errs
 	}
-	echo := strings.Join(runs, "\n")
-	if !strings.Contains(echo, "fin-coverage (M6-07)") {
-		ruleError(&errs, "ci.future-gates", "future-gates echo must keep fin-coverage (M6-07)")
+	if run := strings.TrimSpace(stepRun(finStep)); run != "make fin-coverage" {
+		ruleError(&errs, "ci.fin-coverage.command", "lint fin-coverage run = %q, want make fin-coverage", run)
 	}
-	if strings.Contains(echo, "eval gate") || strings.Contains(echo, "M6-05") {
-		ruleError(&errs, "ci.future-gates", "future-gates echo must not contain eval gate or M6-05")
+	if ifVal, present := finStep["if"]; present {
+		ruleError(&errs, "ci.fin-coverage.disabled", "fin-coverage step must be unconditional (if = %v)", ifVal)
+	}
+	switch {
+	case buildIdx < 0:
+		ruleError(&errs, "ci.fin-coverage.order", "lint job must run make build lint before make fin-coverage")
+	case finIdx < buildIdx:
+		ruleError(&errs, "ci.fin-coverage.order", "fin-coverage step must come after make build lint")
 	}
 	return errs
+}
+
+func isFinCoverageStep(step map[string]any) bool {
+	run := strings.ToLower(stepRun(step))
+	return strings.Contains(run, "fin-coverage") || strings.Contains(run, "fincoverage")
+}
+
+func conditionIsFalse(v any) bool {
+	switch x := v.(type) {
+	case bool:
+		return !x
+	case string:
+		s := strings.ToLower(strings.TrimSpace(x))
+		s = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(s, "${{"), "}}"))
+		return s == "false"
+	default:
+		return false
+	}
 }
 
 // --- docs/cassettes.md contract ---
@@ -1541,11 +1604,23 @@ permissions:
   contents: read
 
 jobs:
-  future-gates:
-    if: ${{ false }}
+  lint:
     runs-on: ubuntu-latest
     steps:
-      - run: 'echo "TODO: fin-coverage (M6-07)"'
+      - uses: actions/checkout@v4
+      - run: make build lint
+      # M6-07: fail CI when any FIN requirement is uncovered or unwaived.
+      - run: make fin-coverage
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make test
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make test-integration
 `
 
 func syntheticCassettesDoc(stats cassetteStats) string {
@@ -1997,23 +2072,72 @@ func evalLiveNegativeFixtures() []negativeFixture {
 }
 
 func ciNegativeFixtures() []negativeFixture {
+	lintOrderBlock := "      - run: make build lint\n      # M6-07: fail CI when any FIN requirement is uncovered or unwaived.\n      - run: make fin-coverage\n"
 	return []negativeFixture{
 		{
-			name: "future-gates enabled", wantRule: "ci.future-gates",
+			name: "invalid yaml", wantRule: "ci.yaml",
 			mutate: func(t *testing.T, raw string) string {
-				return replaceOnce(t, raw, "if: ${{ false }}", "if: ${{ true }}")
+				return replaceOnce(t, raw, "name: ci", "name: [ci")
 			},
 		},
 		{
-			name: "echo re-adds eval gate", wantRule: "ci.future-gates",
+			name: "missing jobs mapping", wantRule: "ci.jobs",
 			mutate: func(t *testing.T, raw string) string {
-				return replaceOnce(t, raw, "fin-coverage (M6-07)", "fin-coverage (M6-07), eval gate (M6-05)")
+				return replaceOnce(t, raw, "jobs:\n", "tasks:\n")
 			},
 		},
 		{
-			name: "echo drops fin-coverage", wantRule: "ci.future-gates",
+			name: "future-gates re-added", wantRule: "ci.future-gates",
 			mutate: func(t *testing.T, raw string) string {
-				return replaceOnce(t, raw, "fin-coverage (M6-07)", "fin-coverage (M6-08)")
+				return raw + "  future-gates:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo disabled\n"
+			},
+		},
+		{
+			name: "job disabled", wantRule: "ci.job-disabled",
+			mutate: func(t *testing.T, raw string) string {
+				return replaceOnce(t, raw, "  unit:\n    runs-on: ubuntu-latest", "  unit:\n    if: ${{ false }}\n    runs-on: ubuntu-latest")
+			},
+		},
+		{
+			name: "required job missing", wantRule: "ci.jobs.required",
+			mutate: func(t *testing.T, raw string) string {
+				return replaceOnce(t, raw, "  unit:\n    runs-on: ubuntu-latest", "  unit-renamed:\n    runs-on: ubuntu-latest")
+			},
+		},
+		{
+			name: "TODO text re-added", wantRule: "ci.todo-echo",
+			mutate: func(t *testing.T, raw string) string {
+				return raw + "# TODO: remove later\n"
+			},
+		},
+		{
+			name: "fin-coverage TODO echo re-added", wantRule: "ci.fin-coverage-todo",
+			mutate: func(t *testing.T, raw string) string {
+				return raw + "# fin-coverage (M6-07)\n"
+			},
+		},
+		{
+			name: "fin-coverage step removed", wantRule: "ci.fin-coverage.missing",
+			mutate: func(t *testing.T, raw string) string {
+				return replaceOnce(t, raw, "      - run: make fin-coverage\n", "")
+			},
+		},
+		{
+			name: "fin-coverage step disabled", wantRule: "ci.fin-coverage.disabled",
+			mutate: func(t *testing.T, raw string) string {
+				return replaceOnce(t, raw, "      - run: make fin-coverage\n", "      - if: ${{ false }}\n        run: make fin-coverage\n")
+			},
+		},
+		{
+			name: "fin-coverage command changed", wantRule: "ci.fin-coverage.command",
+			mutate: func(t *testing.T, raw string) string {
+				return replaceOnce(t, raw, "run: make fin-coverage", "run: make fin-coverage --write")
+			},
+		},
+		{
+			name: "fin-coverage step before build lint", wantRule: "ci.fin-coverage.order",
+			mutate: func(t *testing.T, raw string) string {
+				return replaceOnce(t, raw, lintOrderBlock, "      - run: make fin-coverage\n      - run: make build lint\n")
 			},
 		},
 	}

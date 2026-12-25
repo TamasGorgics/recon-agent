@@ -184,7 +184,7 @@ func checkCIWorkflow(raw string) []string {
 		ruleError(&errs, "ci.jobs", "workflow must define a jobs mapping")
 		return errs
 	}
-	for _, jobName := range []string{"lint", "unit", "integration", "future-gates"} {
+	for _, jobName := range []string{"lint", "unit", "integration"} {
 		if _, ok := jobs[jobName].(map[string]any); !ok {
 			ruleError(&errs, "ci.jobs.existing", "existing job %q must be preserved", jobName)
 		}
