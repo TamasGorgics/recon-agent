@@ -1,0 +1,9 @@
+# FIN coverage waivers — schema: coverage-waivers/v1
+#
+# Policy: waive only a real coverage gap (a future task or an unowned external
+# dependency) with a specific single-line reason citing the task or open
+# question. No wildcards, ranges, or blanket waivers. Never weaken tests, and
+# remove a waiver as soon as the requirement is covered by a `// covers:` test.
+# Each entry has exactly: requirement (FIN-xx) and reason (10-500 runes).
+schema: coverage-waivers/v1
+waivers: []

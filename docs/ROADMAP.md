@@ -193,7 +193,7 @@ Generated from the task headings. Pick the first unchecked row whose Needs are a
 | ☑ | M6-04 | "What the agent must not do", enforced | M | M4-14, M1-04 |
 | ☑ | M6-05 | CI eval gate | M | M3-09 |
 | ☑ | M6-06 | Retention, redaction, PAN scan | M | M2-09, M5-01, M1-05 |
-| ☐ | M6-07 | Requirement coverage checker | M | M4-14 |
+| ☑ | M6-07 | Requirement coverage checker | M | M4-14 |
 | ☐ | M6-08 | Final evals and failure analysis | M | M6-02, M3-09, M4-14 |
 | ☐ | M6-09 | README and demo GIF | M | M6-08, M6-03, M6-04, M5-12 |
 | ☐ | M6-10 | Decision records | S | M4-14 |
@@ -1289,6 +1289,8 @@ Goal: prove the safety claims, close coverage gaps, and package the project. **E
 
 **Done when**
 - The checker runs; every gap found is fixed or waived with a written reason.
+
+**Review gate (2026-12-25):** code at `d67c8afb90db513955b4ae85e41d8f5a736b1b2d` (parent `5fd40d4`), followed on the branch by the docs-only commit (`docs/open-questions.md` Q-15 resolution and this review note); independent QA/adversary review and PR are pending. `tools/fincoverage` parses FIN requirement rows only from `docs/spec.md` §4.1-4.7, enforces Appendix A parity, scans `_test.go` files with `go/parser.ParseComments` for file-level `// covers:` FIN annotations (non-FIN/custom tokens and string/block-comment decoys ignored; unknown/malformed numeric FINs fail exit 1), validates strict `docs/waivers.yaml` (`schema: coverage-waivers/v1`, currently `waivers: []`, 0 waivers), and renders/checks `docs/requirements-coverage.md` deterministically (37 rows, numeric order, sorted repo-relative test paths) with fail-closed `--write`. Real-repo check: `fin-coverage: OK requirements=37 covered=37 waived=0 tests=249`; committed generated doc is byte-identical on repeat (`go run ./tools/fincoverage --root . --write && git diff --exit-code docs/requirements-coverage.md` clean); no FIN annotations, waivers, or tests were added/weakened. Makefile `fin-coverage` runs `go run ./tools/fincoverage`, is in `.PHONY`, and precedes `test` in `verify` after `lint`; `.github/workflows/ci.yml` removes the disabled `future-gates` job (Q-15) and runs an unconditioned `make fin-coverage` step in `lint` after `make build lint`. M6-05 `cmd/recon-eval/workflow_contract_test.go` replaces `CiFutureGates` with `CiFinCoverage` (no future-gates, no disabled jobs, no TODO/fin-coverage echo, required jobs, unconditioned ordered lint step) and negative mutations of the real ci.yml (future-gates re-added, required job missing, job disabled, TODO echoes, fin-coverage step removed/disabled/changed/misordered); M6-06 `internal/ci/workflow_contract_test.go` drops only `future-gates` from its required jobs and keeps secret-scan/gitleaks rules intact; eval-gate/eval-live/cassette fixtures/totals are unchanged. Verification: `go test -race -count=1 ./tools/fincoverage ./cmd/recon-eval ./internal/ci ./internal/matchscore` green; `make fin-coverage` exit 0; `make build lint test` green (all packages ok); GNU Make 3.81 and BSD make parse/dry-run `verify` and run `fin-coverage`; `make test-integration` not run locally (no DB/migration changes; CI runs it) and no PR/QA/adversary evidence yet. Residual/pending: independent QA, adversary review, PR, and the GitHub-hosted `secret-scan`/integration runs remain pending. The roadmap box is ticked on the implementation and test evidence; the docs-only commit on the branch does not change the code SHA.
 
 ### M6-08 · Final evals and failure analysis · M
 **Spec:** sections 11, 19 · **Needs:** M6-02, M3-09, M4-14

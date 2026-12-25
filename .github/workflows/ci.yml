@@ -25,6 +25,8 @@ jobs:
       # (including the depguard rule and its negative fixture, M6-04), the
       # forbidigo negative checks (M1-02), and the threat-model doc check.
       - run: make build lint
+      # M6-07: fail CI when any FIN requirement is uncovered or unwaived.
+      - run: make fin-coverage
 
   unit:
     runs-on: ubuntu-latest
@@ -90,9 +92,3 @@ jobs:
           GITLEAKS_CONFIG: .gitleaks.toml
           GITLEAKS_ENABLE_COMMENTS: "false"
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
-
-  future-gates:
-    if: ${{ false }}
-    runs-on: ubuntu-latest
-    steps:
-      - run: 'echo "TODO: fin-coverage (M6-07)"'

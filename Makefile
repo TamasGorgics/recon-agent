@@ -27,8 +27,8 @@ help:
 	@printf '  %-16s %s\n' 'migrate' 'go run ./cmd/recon migrate up'
 	@printf '  %-16s %s\n' 'test-db-clean' 'go run ./cmd/recon testdb clean'
 	@printf '  %-16s %s\n' 'pan-scan' 'go run ./tools/panscan $(PAN_SCAN_TARGETS) (scan paths for PANs/secrets; override PAN_SCAN_TARGETS; default: artifacts)'
-	@printf '  %-16s %s\n' 'verify' 'db-up migrate build lint test test-integration test-demo threat-model-check must-not'
-	@printf '  %-16s %s\n' 'fin-coverage' 'stub until M6-07'
+	@printf '  %-16s %s\n' 'verify' 'db-up migrate build lint fin-coverage test test-integration test-demo threat-model-check must-not'
+	@printf '  %-16s %s\n' 'fin-coverage' 'go run ./tools/fincoverage (fail if a FIN requirement is uncovered and unwaived)'
 	@printf '  %-16s %s\n' 'must-not' 'scripts/must-not.sh (needs Postgres: db-up migrate; also runs in CI)'
 	@printf '  %-16s %s\n' 'demo' 'full-stack demo: build image, seed, cassette pipeline, report, dashboards'
 	@printf '  %-16s %s\n' 'demo-down' 'stop the demo stack; volumes and artifacts preserved'
@@ -91,12 +91,11 @@ test-db-clean:
 pan-scan:
 	go run ./tools/panscan $(PAN_SCAN_TARGETS)
 
-verify: db-up migrate build lint test test-integration test-demo threat-model-check must-not
+verify: db-up migrate build lint fin-coverage test test-integration test-demo threat-model-check must-not
 	@echo "verify: OK"
 
 fin-coverage:
-	@printf '%s\n' 'target fin-coverage: not implemented until M6-07' >&2
-	@exit 1
+	go run ./tools/fincoverage
 
 must-not:
 	./scripts/must-not.sh
