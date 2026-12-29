@@ -134,19 +134,62 @@ func modelVisibleResult(envelope json.RawMessage, wrapper tools.FieldWrapper) (j
 }
 
 // responseUsageJSON returns the normalized usage object for llm_calls.usage.
+// Malformed raw provider fragments are made persistable without touching the
+// live response.
 func responseUsageJSON(response llm.Response) (json.RawMessage, error) {
-	usage, err := json.Marshal(response.Usage)
+	usage := response.Usage
+	usage.Raw = persistableRawMessage(usage.Raw)
+	encoded, err := json.Marshal(usage)
 	if err != nil {
 		return nil, fmt.Errorf("agent: encode llm usage: %w", err)
 	}
-	return usage, nil
+	return encoded, nil
 }
 
 // responseJSON returns the full normalized response for llm_calls.response.
+// The live response is never modified: the loop and tool runner must still see
+// original malformed tool-call arguments so the repair path runs.
 func responseJSON(response llm.Response) (json.RawMessage, error) {
-	data, err := json.Marshal(response)
+	data, err := json.Marshal(persistableResponse(response))
 	if err != nil {
 		return nil, fmt.Errorf("agent: encode llm response: %w", err)
 	}
 	return data, nil
+}
+
+// persistableResponse returns a copy of response whose raw JSON fields can
+// safely cross json.Marshal. Valid raw values stay byte-identical; only
+// malformed ones are transformed.
+func persistableResponse(response llm.Response) llm.Response {
+	safe := response
+	safe.Raw = persistableRawMessage(response.Raw)
+	safe.Usage.Raw = persistableRawMessage(response.Usage.Raw)
+	if len(response.Message.ToolCalls) > 0 {
+		calls := make([]llm.ToolCall, len(response.Message.ToolCalls))
+		copy(calls, response.Message.ToolCalls)
+		for i := range calls {
+			calls[i].Arguments = persistableRawMessage(calls[i].Arguments)
+		}
+		safe.Message.ToolCalls = calls
+	}
+	return safe
+}
+
+// persistableRawMessage keeps valid JSON unchanged. A provider can return
+// truncated or otherwise invalid tool-call arguments (for example after hitting
+// a completion token limit); those bytes cannot be encoded by json.Marshal
+// because json.RawMessage must be valid JSON. Persist them as a JSON string
+// containing the original bytes: the row stays valid JSON and the malformed
+// output remains available for failure analysis. A nil raw value is unchanged.
+func persistableRawMessage(raw json.RawMessage) json.RawMessage {
+	if raw == nil || json.Valid(raw) {
+		return raw
+	}
+	encoded, err := json.Marshal(string(raw))
+	if err != nil {
+		// json.Marshal of a string does not fail for valid Go strings; keep the
+		// fallback valid JSON if that ever changes.
+		return json.RawMessage("null")
+	}
+	return encoded
 }

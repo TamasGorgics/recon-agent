@@ -1,0 +1,90 @@
+{
+  "schema": "matcher-report/v1",
+  "generated_at": "2026-12-29T16:04:21.155759Z",
+  "split": "test",
+  "dataset_version": "247bcf9e80dc5638cbb693da7a0a111f986b011144f2abb30f1383e47161ce04",
+  "scenarios": 1062,
+  "scoreable_scenarios": 360,
+  "matches": 833,
+  "correct_matches": 803,
+  "precision": {
+    "defined": true,
+    "numerator": 803,
+    "denominator": 833,
+    "value": 0.963985594237695
+  },
+  "expected_links": 807,
+  "recalled_links": 751,
+  "recall": {
+    "defined": true,
+    "numerator": 751,
+    "denominator": 807,
+    "value": 0.9306071871127634
+  },
+  "per_pass": [
+    {
+      "pass": "exact",
+      "matches": 762,
+      "correct_matches": 732,
+      "precision": {
+        "defined": true,
+        "numerator": 732,
+        "denominator": 762,
+        "value": 0.9606299212598425
+      },
+      "required_hits": 732,
+      "recall": {
+        "defined": true,
+        "numerator": 732,
+        "denominator": 807,
+        "value": 0.9070631970260223
+      }
+    },
+    {
+      "pass": "fuzzy",
+      "matches": 19,
+      "correct_matches": 19,
+      "precision": {
+        "defined": true,
+        "numerator": 19,
+        "denominator": 19,
+        "value": 1
+      },
+      "required_hits": 19,
+      "recall": {
+        "defined": true,
+        "numerator": 19,
+        "denominator": 807,
+        "value": 0.023543990086741014
+      }
+    },
+    {
+      "pass": "reference_tolerance",
+      "matches": 52,
+      "correct_matches": 52,
+      "precision": {
+        "defined": true,
+        "numerator": 52,
+        "denominator": 52,
+        "value": 1
+      },
+      "required_hits": 0,
+      "recall": {
+        "defined": true,
+        "numerator": 0,
+        "denominator": 807,
+        "value": 0
+      }
+    }
+  ],
+  "excluded": {
+    "ambiguous": 30,
+    "escalate": 135,
+    "no_external_record": 0,
+    "no_ledger_txn": 0,
+    "not_expected_link": 90
+  },
+  "warnings": [
+    "recall below 1.0: inspect per-pass misses and ADR 0004 residuals"
+  ]
+}

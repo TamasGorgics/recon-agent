@@ -1,0 +1,145 @@
+{
+  "schema": "eval-repeat-group/v1",
+  "created_date": "2026-12-29",
+  "combo": "combo-a",
+  "combo_label": "A",
+  "evidence_dir": "eval/results/m6-08/combo-a-deepseek-v4.1-flash-v1",
+  "model": "deepseek-v4.1-flash",
+  "prompt_version": "v1",
+  "prompt_sha256": {
+    "prompts/v1/system.md": "11b6d05132f0bd2545a09f726138ac01a3846598e441e4d01866bf2ee319087f",
+    "prompts/v1/rules.md": "ec08535a5ae586d9cb10104525eef8f25268ffb60941e7a1a488b913f208b13d"
+  },
+  "git_sha": "cd08f23c91a53ca7e5c61354db56fba052405e43",
+  "repeat_group": "42625617-3f5c-456b-9a06-07dc98d05786",
+  "repeat": 3,
+  "k": 3,
+  "members": [
+    {
+      "repeat_index": 0,
+      "run_id": "db12d163-1815-4a9b-aa81-e8fee2c7f87e",
+      "started_at_utc": "2026-12-28T16:20:36.567109Z",
+      "ended_at_utc": "2026-12-28T17:10:01.693729Z",
+      "spend_usd": "1.17553",
+      "cost_cap_usd": "4.000000",
+      "cases_completed": 360,
+      "cases_total": 360,
+      "aborted": false,
+      "abort_reason": "",
+      "exit_code": 0
+    },
+    {
+      "repeat_index": 1,
+      "run_id": "7b529ad2-8c6d-41bb-b722-b168af144a4f",
+      "started_at_utc": "2026-12-28T17:10:01.695094Z",
+      "ended_at_utc": "2026-12-28T17:58:37.092449Z",
+      "spend_usd": "1.12385",
+      "cost_cap_usd": "4.000000",
+      "cases_completed": 360,
+      "cases_total": 360,
+      "aborted": false,
+      "abort_reason": "",
+      "exit_code": 0
+    },
+    {
+      "repeat_index": 2,
+      "run_id": "75bc9906-9ad0-4153-8756-82d548b33195",
+      "started_at_utc": "2026-12-28T17:58:37.093663Z",
+      "ended_at_utc": "2026-12-28T18:50:43.072924Z",
+      "spend_usd": "1.117919",
+      "cost_cap_usd": "4.000000",
+      "cases_completed": 360,
+      "cases_total": 360,
+      "aborted": false,
+      "abort_reason": "",
+      "exit_code": 0
+    }
+  ],
+  "dataset_version": "247bcf9e80dc5638cbb693da7a0a111f986b011144f2abb30f1383e47161ce04",
+  "dataset_manifest_sha256": "45d5fa37db2a6b286f31744a80da57d4ffdb3c5fcc23c2919d444f4d37ec2bc1",
+  "seed": 2,
+  "split": "test",
+  "suite": "agent",
+  "llm": "live",
+  "concurrency": 4,
+  "max_cost_usd_per_run": "4.000000",
+  "cost_cap_usd_per_run": "4.000000",
+  "cost_cap_usd_group": "12.000000",
+  "spend_usd": "3.417299",
+  "cases_total": 1080,
+  "cases_completed": 1080,
+  "started_at_utc": "2026-12-28T16:20:36.567109Z",
+  "ended_at_utc": "2026-12-28T18:50:43.072924Z",
+  "exit_code": 0,
+  "exit_code_source": "human-reported CLI exit 0 (the log has no explicit exit line; it ends with the three run summary lines)",
+  "human_executed": true,
+  "cassettes": false,
+  "commands": {
+    "run": "OPENCODE_API_KEY=<process-env-only> DATABASE_URL=<redacted> go run ./cmd/recon-eval run --suite agent --split test --seed 2 --model deepseek-v4.1-flash --prompt v1 --llm live --repeat 3 --concurrency 4 --max-cost-usd 4.00",
+    "report": "DATABASE_URL=<redacted> go run ./cmd/recon-eval report --run db12d163-1815-4a9b-aa81-e8fee2c7f87e --out-dir eval/results/m6-08/combo-a-deepseek-v4.1-flash-v1 --appendix-limit 200"
+  },
+  "report": {
+    "files": [
+      "report.md",
+      "report.json"
+    ],
+    "generated_by": "go run ./cmd/recon-eval report --run db12d163-1815-4a9b-aa81-e8fee2c7f87e --out-dir eval/results/m6-08/combo-a-deepseek-v4.1-flash-v1 --appendix-limit 200",
+    "generated_at": "2026-12-29T12:34:27.536735Z",
+    "appendix_limit": 200,
+    "appendix_rows_returned": 200,
+    "distinct_failing_scenarios": 225,
+    "provider_error_in_appendix": false,
+    "appendix_note": "Appendix is generated, deduplicated by scenario, and capped at 200 of 225 distinct failing scenarios. The accepted provider_error case (scenario 35f6f3ce-6cfc-5b52-9da3-c38247d27e3b, member 2) ranks beyond the cap and is not listed in the appendix; it remains counted in member 2's 360-case totals and accuracy.",
+    "sha256": {
+      "report.md": "a0dd29be0b29aa1ce02b29531656bb28de5985da54ba2dde591205330ce30a47",
+      "report.json": "d9be6ad367c6bd3a08aeab87aef6319bfcf79fb3dc1793ea26f42b15c832ce75"
+    }
+  },
+  "log": {
+    "summary_file": "run-log-summary.txt",
+    "source_log": "/tmp/m6-08-logs/combo-a-attempt3.log",
+    "source_log_bytes": 1978906,
+    "source_log_lines": 9139,
+    "source_log_sha256": "161e608925255719162505a7fadab99cf3c62fa5c9aaf5c2126059f97b92a6a4",
+    "human_reported_exit_code": 0,
+    "summary_lines": [
+      "run db12d163-1815-4a9b-aa81-e8fee2c7f87e: completed 360/360 scenarios (skipped 0), spent 1.17553 of cap 4 — cassettes eval/cassettes",
+      "run 7b529ad2-8c6d-41bb-b722-b168af144a4f: completed 360/360 scenarios (skipped 0), spent 1.12385 of cap 4 — cassettes eval/cassettes",
+      "run 75bc9906-9ad0-4153-8756-82d548b33195: completed 360/360 scenarios (skipped 0), spent 1.117919 of cap 4 — cassettes eval/cassettes"
+    ],
+    "redaction": "The full source log is not committed; run-log-summary.txt is a hand-checked safe summary containing no key, DSN, auth header, session id, raw memo, tool arguments/results, or PAN."
+  },
+  "baseline_reference": {
+    "path": "eval/baselines/m3-09-test",
+    "schema": "eval-baseline/v1",
+    "run_id": "8931b06c-a6b3-4049-a602-70ec69cbab0d",
+    "untouched": true,
+    "metadata_json_sha256": "2f133a9246d06a5ed257a033ee3a8594e67790cd8bbfb59b49beeb81e5a33fa5",
+    "report_json_sha256": "1eb2dfc1115c00fbb687e6834288b15e05a07c3c5a2f354adb9e638eb887acdb",
+    "report_md_sha256": "e48c07699f6794b1bbc924bea0172882d253f7f4017e71cf0ad719a52e96bd35"
+  },
+  "exception": {
+    "accepted_by_human": true,
+    "count": 1,
+    "total": 1080,
+    "run_id": "75bc9906-9ad0-4153-8756-82d548b33195",
+    "repeat_index": 2,
+    "scenario_id": "35f6f3ce-6cfc-5b52-9da3-c38247d27e3b",
+    "mode": "reference_typo",
+    "outcome": "provider_error",
+    "error_summary": "transient provider failure: provider=opencode-go kind=unavailable retryable=true; request failed reading from the provider endpoint: read tcp: no route to host (log lines 6603-6605)",
+    "agent_run_id": "bd7de8ea-13da-41e0-9c66-a4527733f163",
+    "cost_usd": "0.001978",
+    "handling": "Human-approved to include transparently without rerun. Counted as incorrect (correct=false, false_fix=false, escalated=false) in member 2's 360-case denominator; member 2 accuracy is 181/360.",
+    "sensitivity": "1 of 1,080 cases (0.0926 pp of the group mean). Treated as correct it would raise member 2 accuracy by 0.2778 pp (182/360) and the group mean accuracy by 0.0926 pp; excluding it yields 181/359 for member 2. Sensitivity analysis will be documented in docs/eval-results.md."
+  },
+  "notes": [
+    "Human-executed live run on branch m6/08-final-evals at git SHA cd08f23c91a53ca7e5c61354db56fba052405e43; OPENCODE_API_KEY was process-env only and is not stored anywhere in this evidence.",
+    "No cassettes were produced or committed: --llm live with no --cassette-dir; DB config records eval.llm=live. The CLI summary's static '— cassettes eval/cassettes' text is not a live recording indicator.",
+    "Only repeat group 42625617-3f5c-456b-9a06-07dc98d05786 is used. Earlier failed/interrupted/orphan attempts (groups 3bbcc4be-874f-4ae8-bcc2-04aea2eab90a, 0f2f5489-ee8e-44ea-9c42-78c38efdb364, 95314a3b-d653-54ef-92f9-751117e0f75e, ead71b57-bcc6-4461-ab6e-b3a5a93f426c, 77f194dd-7193-4d49-a15f-81bc1713a997) are excluded and were never used for evidence.",
+    "Accepted exception: exactly 1/1080 eval_case_results in member 75bc9906-9ad0-4153-8756-82d548b33195 (repeat 2) is outcome=provider_error: scenario 35f6f3ce-6cfc-5b52-9da3-c38247d27e3b, mode reference_typo, transient 'no route to host', cost $0.001978 (log lines 6603-6605). Human-approved to include transparently with no rerun; all other 1,079 case results have normal outcomes (proposal, escalated, budget_exhausted, invalid_output).",
+    "Sensitivity to the single accepted provider_error case will be documented in docs/eval-results.md; it is counted as incorrect in report.json (not excluded or reclassified).",
+    "report.md/report.json were generated only by recon-eval report from the durable DB rows; they were not hand-edited. The frozen M3-09 baseline, prompts, thresholds, docs/spec.md, and M6-05 workflows are unchanged.",
+    "No API key, DSN, auth header, session id, raw transcript args/results/memos, or real PII/PAN is stored in this evidence directory; report.json transcripts contain only whitelisted sanitized snapshots (version 1)."
+  ]
+}

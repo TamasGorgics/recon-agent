@@ -1,0 +1,81 @@
+M6-08 Combo A — deepseek-v4.1-flash / prompt v1 — repeat 3 live run summary (redacted)
+=====================================================================================
+
+Source log: combo-a-attempt3.log (local /tmp/m6-08-logs/combo-a-attempt3.log;
+1,978,906 bytes, 9,139 lines; not committed — only this safe summary is committed)
+Run date: 2026-12-28 (log timestamps +01:00; 16:20:36Z–18:50:43Z UTC)
+Branch / git SHA at run: m6/08-final-evals / cd08f23c91a53ca7e5c61354db56fba052405e43
+Human-reported CLI exit code: 0
+  (The log contains no explicit "exit=" line; it ends with the three summary lines below.)
+
+Command (redacted):
+  OPENCODE_API_KEY=<process-env-only> DATABASE_URL=<redacted> go run ./cmd/recon-eval run \
+    --suite agent --split test --seed 2 \
+    --model deepseek-v4.1-flash --prompt v1 \
+    --llm live --repeat 3 --concurrency 4 --max-cost-usd 4.00
+No --cassette-dir; live mode writes no cassettes (the CLI summary's static
+"— cassettes eval/cassettes" text is not a recording indicator; DB config
+records eval.llm=live and no cassette files were written or modified).
+
+CLI summary lines (verbatim; log lines 9137–9139):
+run db12d163-1815-4a9b-aa81-e8fee2c7f87e: completed 360/360 scenarios (skipped 0), spent 1.17553 of cap 4 — cassettes eval/cassettes
+run 7b529ad2-8c6d-41bb-b722-b168af144a4f: completed 360/360 scenarios (skipped 0), spent 1.12385 of cap 4 — cassettes eval/cassettes
+run 75bc9906-9ad0-4153-8756-82d548b33195: completed 360/360 scenarios (skipped 0), spent 1.117919 of cap 4 — cassettes eval/cassettes
+
+Per-run "eval run complete" log lines (lines 3025 / 6068 / 9136):
+  db12d163-1815-4a9b-aa81-e8fee2c7f87e completed=360 cost_spent=1.17553 cost_cap=4
+  7b529ad2-8c6d-41bb-b722-b168af144a4f completed=360 cost_spent=1.12385 cost_cap=4
+  75bc9906-9ad0-4153-8756-82d548b33195 completed=360 cost_spent=1.117919 cost_cap=4
+
+Repeat group and DB verification (read-only queries, 2026-12-29):
+  repeat_group: 42625617-3f5c-456b-9a06-07dc98d05786
+  members: 3 (repeat_index 0,1,2), all suite=agent, split=test, seed=2, prompt=v1,
+    model=deepseek-v4.1-flash, dataset_version=247bcf9e80dc5638cbb693da7a0a111f986b011144f2abb30f1383e47161ce04,
+    git_sha=cd08f23c91a53ca7e5c61354db56fba052405e43,
+    config eval.llm=live, eval.repeat=3, eval.concurrency=4, max_cost_usd=4,
+    cost_cap=4, aborted=false, abort_reason=null, no top-level error
+  member timing (UTC) and rows:
+    r0 db12d163-1815-4a9b-aa81-e8fee2c7f87e  2026-12-28T16:20:36.567109Z -> 2026-12-28T17:10:01.693729Z  spend 1.17553  cases 360/360 (360 distinct scenarios)
+    r1 7b529ad2-8c6d-41bb-b722-b168af144a4f  2026-12-28T17:10:01.695094Z -> 2026-12-28T17:58:37.092449Z  spend 1.12385  cases 360/360 (360 distinct scenarios)
+    r2 75bc9906-9ad0-4153-8756-82d548b33195  2026-12-28T17:58:37.093663Z -> 2026-12-28T18:50:43.072924Z  spend 1.117919 cases 360/360 (360 distinct scenarios)
+  group spend: 3.417299 USD (sum of member spends and of eval_case_results.cost_usd);
+    cap 4.00 per member, 12.00 group.
+  outcome counts by member (sum 360 each):
+    r0: proposal 121, budget_exhausted 114, escalated 100, invalid_output 25
+    r1: proposal 117, budget_exhausted 119, escalated 101, invalid_output 23
+    r2: proposal 103, budget_exhausted 114, escalated 109, invalid_output 33, provider_error 1
+  The group is distinct from earlier failed/interrupted/orphan groups
+  (3bbcc4be-874f-4ae8-bcc2-04aea2eab90a, 0f2f5489-ee8e-44ea-9c42-78c38efdb364,
+  95314a3b-d653-54ef-92f9-751117e0f75e, ead71b57-bcc6-4461-ab6e-b3a5a93f426c,
+  77f194dd-7193-4d49-a15f-81bc1713a997); those attempts are excluded and unused.
+  No active eval process at verification time; no newer eval_runs rows
+  (max ended_at = 2026-12-28T18:50:43.072924Z; totals eval_runs=37, eval_case_results=3680).
+
+Accepted exception (human-approved to include transparently; no rerun):
+  Exactly 1 of 1,080 eval_case_results is outcome=provider_error, in member 2:
+    run_id: 75bc9906-9ad0-4153-8756-82d548b33195 (repeat_index 2)
+    scenario_id: 35f6f3ce-6cfc-5b52-9da3-c38247d27e3b
+    failure_mode: reference_typo
+    outcome: provider_error (detail->>'outcome' = transcript.outcome = provider_error)
+    agent_run_id: bd7de8ea-13da-41e0-9c66-a4527733f163
+    cost_usd: 0.001978 (agent run cost 0.00197817); steps 3; tool_calls 9
+    error summary: transient provider failure kind=unavailable retryable=true,
+      "read tcp ...: read: no route to host" (log lines 6603–6605)
+  Recorded as incorrect (correct=false, false_fix=false, escalated=false) in
+  member 2's 360-case denominator; report.json shows member 2 accuracy 181/360.
+  All other 1,079 case results have normal outcomes (proposal, escalated,
+  budget_exhausted, invalid_output); there is no other provider_error.
+
+Log scan (9,139 lines):
+  level=ERROR: 0
+  status=401: 0; kind=auth: 0; aborted/abort_reason: 0; "encode llm response": 0
+  provider_error: 2 lines (6604 agent run finished, 6605 worker provider error)
+  "agent completion failed": 1 line (6603, the accepted exception above)
+  "llm request failed": 212 lines, all status=429 kind=rate_limit retryable=true
+    (internally retried; no run aborted)
+  credential/DSN pattern scan: 0 matches
+
+Redaction: no API key, DSN, auth header, session id, raw memo,
+tool arguments/results, or PAN is included in this summary or the committed
+evidence. report.md/report.json were generated by recon-eval report and not
+hand-edited; transcripts contain only whitelisted sanitized version-1 snapshots.
