@@ -1,0 +1,11 @@
+== approve proposal one
+PASS approve 5eed0000-0000-4000-8000-0000000000d1: HTTP 303
+PASS approve Location = /ui/cases/5eed0000-0000-4000-8000-0000000000c1?recorded=1
+== reject proposal two
+PASS reject 5eed0000-0000-4000-8000-0000000000d2: HTTP 303
+PASS reject Location = /ui/cases/5eed0000-0000-4000-8000-0000000000c2?recorded=1
+== assert proposal and approval state
+PASS proposal one status/version = approved/1
+PASS proposal two status/version = rejected/1
+PASS proposal one approvals row = ui|approved|5eed0000-0000-4000-8000-000000000001|true
+PASS proposal two approvals row = ui|rejected|5eed0000-0000-4000-8000-000000000001|true

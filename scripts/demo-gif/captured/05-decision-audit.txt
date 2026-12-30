@@ -1,0 +1,4 @@
+PASS proposal one decision audit = human|5eed0000-0000-4000-8000-000000000001|approved|ui|ui roundtrip approved reason
+PASS proposal two decision audit = human|5eed0000-0000-4000-8000-000000000001|rejected|ui|ui roundtrip rejected reason
+PASS replay wrote no duplicate approval or audit row
+ui-roundtrip: OK

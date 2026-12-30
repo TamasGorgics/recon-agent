@@ -1,0 +1,2 @@
+case 5eed0000-0000-4000-8000-0000000000c1  priority=2  value=4200 USD  status=proposal_pending
+case 5eed0000-0000-4000-8000-0000000000c2  priority=1  value=1875 USD  status=proposal_pending
