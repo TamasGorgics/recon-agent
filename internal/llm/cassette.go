@@ -202,6 +202,11 @@ func CanonicalRequestHash(provider, baseURL string, req Request) (string, error)
 		PromptVersion:  req.PromptVersion,
 		Request:        requestFor(req),
 	}
+	// A repair request can carry the model's malformed tool-call arguments in
+	// assistant history. Hash the same sanitized request representation that
+	// cassette recording stores so an unrepresentable RawMessage (nulled here)
+	// cannot make request hashing fail; valid requests are byte-identical.
+	sanitizeCassetteRequest(&doc.Request)
 	raw, err := json.Marshal(doc)
 	if err != nil {
 		return "", fmt.Errorf("llm: canonical request hash: %w", err)

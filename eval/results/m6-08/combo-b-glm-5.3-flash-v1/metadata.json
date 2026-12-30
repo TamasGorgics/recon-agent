@@ -1,0 +1,130 @@
+{
+  "schema": "eval-repeat-group/v1",
+  "created_date": "2026-12-29",
+  "combo": "combo-b",
+  "combo_label": "B",
+  "evidence_dir": "eval/results/m6-08/combo-b-glm-5.3-flash-v1",
+  "model": "glm-5.3-flash",
+  "prompt_version": "v1",
+  "prompt_sha256": {
+    "prompts/v1/system.md": "11b6d05132f0bd2545a09f726138ac01a3846598e441e4d01866bf2ee319087f",
+    "prompts/v1/rules.md": "ec08535a5ae586d9cb10104525eef8f25268ffb60941e7a1a488b913f208b13d"
+  },
+  "git_sha": "d0797b55e27d303b0f6be691d90b3c8576d5bce4",
+  "repeat_group": "6915eee7-c203-4509-a9ef-eb6c191142e5",
+  "repeat": 3,
+  "k": 3,
+  "members": [
+    {
+      "repeat_index": 0,
+      "run_id": "612e862e-fbac-41c9-a262-24eb0254d8ee",
+      "started_at_utc": "2026-12-29T13:15:46.472470Z",
+      "ended_at_utc": "2026-12-29T13:45:58.802464Z",
+      "spend_usd": "0.760993",
+      "cost_cap_usd": "4.000000",
+      "cases_completed": 360,
+      "cases_total": 360,
+      "aborted": false,
+      "abort_reason": "",
+      "exit_code": 0
+    },
+    {
+      "repeat_index": 1,
+      "run_id": "9691d6b9-f39d-4950-b8e9-572bdbbd64b0",
+      "started_at_utc": "2026-12-29T13:45:58.803770Z",
+      "ended_at_utc": "2026-12-29T14:17:11.067606Z",
+      "spend_usd": "0.771022",
+      "cost_cap_usd": "4.000000",
+      "cases_completed": 360,
+      "cases_total": 360,
+      "aborted": false,
+      "abort_reason": "",
+      "exit_code": 0
+    },
+    {
+      "repeat_index": 2,
+      "run_id": "3d07efc7-b823-4cb3-9d0d-2c5dd088ca3b",
+      "started_at_utc": "2026-12-29T14:17:11.069317Z",
+      "ended_at_utc": "2026-12-29T14:51:18.559276Z",
+      "spend_usd": "0.77196",
+      "cost_cap_usd": "4.000000",
+      "cases_completed": 360,
+      "cases_total": 360,
+      "aborted": false,
+      "abort_reason": "",
+      "exit_code": 0
+    }
+  ],
+  "dataset_version": "247bcf9e80dc5638cbb693da7a0a111f986b011144f2abb30f1383e47161ce04",
+  "dataset_manifest_sha256": "45d5fa37db2a6b286f31744a80da57d4ffdb3c5fcc23c2919d444f4d37ec2bc1",
+  "seed": 2,
+  "split": "test",
+  "suite": "agent",
+  "llm": "live",
+  "concurrency": 4,
+  "max_cost_usd_per_run": "4.000000",
+  "cost_cap_usd_per_run": "4.000000",
+  "cost_cap_usd_group": "12.000000",
+  "spend_usd": "2.303975",
+  "cases_total": 1080,
+  "cases_completed": 1080,
+  "started_at_utc": "2026-12-29T13:15:46.472470Z",
+  "ended_at_utc": "2026-12-29T14:51:18.559276Z",
+  "exit_code": 0,
+  "exit_code_source": "human-reported CLI exit 0 (the log has no explicit exit line; it ends with the three run summary lines)",
+  "human_executed": true,
+  "cassettes": false,
+  "commands": {
+    "run": "OPENCODE_API_KEY=<process-env-only> DATABASE_URL=<redacted> go run ./cmd/recon-eval run --suite agent --split test --seed 2 --model glm-5.3-flash --prompt v1 --llm live --repeat 3 --concurrency 4 --max-cost-usd 4.00",
+    "report": "DATABASE_URL=<redacted> go run ./cmd/recon-eval report --run 612e862e-fbac-41c9-a262-24eb0254d8ee --out-dir eval/results/m6-08/combo-b-glm-5.3-flash-v1 --appendix-limit 200"
+  },
+  "report": {
+    "files": [
+      "report.md",
+      "report.json"
+    ],
+    "generated_by": "go run ./cmd/recon-eval report --run 612e862e-fbac-41c9-a262-24eb0254d8ee --out-dir eval/results/m6-08/combo-b-glm-5.3-flash-v1 --appendix-limit 200",
+    "generated_at": "2026-12-29T16:02:04.214982Z",
+    "appendix_limit": 200,
+    "appendix_rows_returned": 121,
+    "distinct_failing_scenarios": 121,
+    "provider_error_in_appendix": false,
+    "appendix_note": "The appendix contains all 121 distinct failing scenarios (repeats_failed 1/2/3 = 28/33/60); 121 is below the appendix limit of 200, so no failed scenario rows were truncated. There are no provider_error outcomes in Combo B.",
+    "sha256": {
+      "report.md": "6ed259aeda826b73474a3ccff323826f6cabf78d6942c25220855d040bbe0471",
+      "report.json": "1e3002b450518c8d04128ca02eac03ec0a5607142e57b66a14783cf377202db5"
+    }
+  },
+  "log": {
+    "summary_file": "run-log-summary.txt",
+    "source_log": "/tmp/m6-08-logs/combo-b.log",
+    "source_log_bytes": 1593942,
+    "source_log_lines": 7523,
+    "source_log_sha256": "0a2ce015f078d8491ee9613bdd24ffadd2e56a0d88cc9b2141ad774050104a92",
+    "human_reported_exit_code": 0,
+    "summary_lines": [
+      "run 612e862e-fbac-41c9-a262-24eb0254d8ee: completed 360/360 scenarios (skipped 0), spent 0.760993 of cap 4 — cassettes eval/cassettes",
+      "run 9691d6b9-f39d-4950-b8e9-572bdbbd64b0: completed 360/360 scenarios (skipped 0), spent 0.771022 of cap 4 — cassettes eval/cassettes",
+      "run 3d07efc7-b823-4cb3-9d0d-2c5dd088ca3b: completed 360/360 scenarios (skipped 0), spent 0.77196 of cap 4 — cassettes eval/cassettes"
+    ],
+    "redaction": "The full source log is not committed; run-log-summary.txt is a hand-checked safe summary containing no key, DSN, auth header, session id, raw memo, tool arguments/results, or PAN."
+  },
+  "baseline_reference": {
+    "path": "eval/baselines/m3-09-test",
+    "schema": "eval-baseline/v1",
+    "run_id": "8931b06c-a6b3-4049-a602-70ec69cbab0d",
+    "untouched": true,
+    "metadata_json_sha256": "2f133a9246d06a5ed257a033ee3a8594e67790cd8bbfb59b49beeb81e5a33fa5",
+    "report_json_sha256": "1eb2dfc1115c00fbb687e6834288b15e05a07c3c5a2f354adb9e638eb887acdb",
+    "report_md_sha256": "e48c07699f6794b1bbc924bea0172882d253f7f4017e71cf0ad719a52e96bd35"
+  },
+  "notes": [
+    "Human-executed live run on branch m6/08-final-evals; the database row records git_sha=d0797b55e27d303b0f6be691d90b3c8576d5bce4 (HEAD at execution). The production code is identical to cd08f23c91a53ca7e5c61354db56fba052405e43: the only diff from cd08f23 to d0797b5 is the four Combo A evidence files committed under eval/results/m6-08/combo-a-deepseek-v4.1-flash-v1/. OPENCODE_API_KEY was process-env only and is not stored anywhere in this evidence.",
+    "No cassettes were produced or committed: --llm live with no --cassette-dir; DB config records eval.llm=live. The CLI summary's static '— cassettes eval/cassettes' text is not a live recording indicator.",
+    "Only repeat group 6915eee7-c203-4509-a9ef-eb6c191142e5 is used for Combo B. It is distinct from the Combo A group 42625617-3f5c-456b-9a06-07dc98d05786 and from all earlier failed/interrupted/orphan attempts (3bbcc4be-874f-4ae8-bcc2-04aea2eab90a, 0f2f5489-ee8e-44ea-9c42-78c38efdb364, 95314a3b-d653-54ef-92f9-751117e0f75e, ead71b57-bcc6-4461-ab6e-b3a5a93f426c, 77f194dd-7193-4d49-a15f-81bc1713a997, and the earlier demo group), which are excluded and were never used for evidence.",
+    "No provider_error outcomes: 0 of 1,080 eval_case_results are provider_error. Outcomes are proposal 662, escalated 398, budget_exhausted 20 (r0: 221/131/8; r1: 222/132/6; r2: 219/135/6); no invalid_output outcomes. No exception note applies to Combo B.",
+    "The run completed 3/3 members at 360/360 cases each, aborted=false, abort_reason=null, exit 0 (human-reported). Group spend is 2.303975 USD (sum of member config cost_spent and of eval_case_results.cost_usd), cap 4.00 per member / 12.00 group.",
+    "report.md/report.json were generated only by recon-eval report from the durable DB rows; they were not hand-edited. The frozen M3-09 baseline, prompts, thresholds, docs/spec.md, and M6-05 workflows are unchanged.",
+    "No API key, DSN, auth header, session id, raw transcript args/results/memos, or real PII/PAN is stored in this evidence directory; report.json transcripts contain only whitelisted sanitized snapshots (version 1)."
+  ]
+}
