@@ -97,15 +97,15 @@ PSP and bank records are ingested into Postgres beside the double-entry ledger; 
 
 ### Key design decisions
 
-ADR index: [docs/decisions/README.md](docs/decisions/README.md) (existing records 0001–0007).
+ADR index: [docs/decisions/README.md](docs/decisions/README.md) (existing records 0001–0013).
 
 - **Deterministic core.** Matching is pure Go with no LLM, wall clock, or floating point; money is integer minor units, and posted ledger rows are immutable ([ADR 0001](docs/decisions/0001-stack-pins-and-layout.md), [ADR 0002](docs/decisions/0002-postgres-and-tx.md), [ADR 0003](docs/decisions/0003-clock-config-logging.md)).
-- **Proposals only.** The LLM can read scoped views and emit proposals; it cannot write the ledger, approve, or choose its own tier. A deterministic, audited executor applies approved proposals as the only ledger writer ([docs/state-machine.md](docs/state-machine.md)); model access sits behind a provider-neutral `LLMClient` ([ADR 0006](docs/decisions/0006-opencode-inference-provider.md)).
-- **Verifiers over confidence.** Deterministic verifiers own `pattern_verified`; T0 requires a verified pattern, and self-reported confidence can only tighten a tier, never loosen a failed verifier ([docs/what-the-agent-must-not-do.md](docs/what-the-agent-must-not-do.md)).
-- **Outbox over direct calls.** No external call (Slack, channel delivery) runs inside a DB transaction; side effects go through the transactional outbox with idempotency keys.
-- **Hub-and-spoke reconciliation.** Each source (PSP, bank) reconciles against the ledger independently; there is no direct PSP↔bank matching ([ADR 0004](docs/decisions/0004-m1-gate-thresholds.md), [docs/matching.md](docs/matching.md)).
-- **Period lock by posting forward.** A DB trigger rejects postings into a closed period; late adjustments post to the current open period with `adjusts_period_id`, and reopen is an audited admin action ([docs/period-close.md](docs/period-close.md)).
-- **Cassette-based CI, injection-only PR gate.** CI replays committed cassettes offline (no live LLM); the PR `eval-gate` gates the injection split only (54/54, 100%) because no replayable `test` baseline fits the cassette budget ([docs/cassettes.md](docs/cassettes.md); Q-110/Q-115).
+- **Proposals only.** The LLM can read scoped views and emit proposals; it cannot write the ledger, approve, or choose its own tier. A deterministic, audited executor applies approved proposals as the only ledger writer ([docs/state-machine.md](docs/state-machine.md), [ADR 0008](docs/decisions/0008-deterministic-core-proposals-only.md)); model access sits behind a provider-neutral `LLMClient` ([ADR 0006](docs/decisions/0006-opencode-inference-provider.md)).
+- **Verifiers over confidence.** Deterministic verifiers own `pattern_verified`; T0 requires a verified pattern, and self-reported confidence can only tighten a tier, never loosen a failed verifier ([docs/what-the-agent-must-not-do.md](docs/what-the-agent-must-not-do.md), [ADR 0010](docs/decisions/0010-verifiers-over-agent-confidence.md)).
+- **Outbox over direct calls.** No external call (Slack, channel delivery) runs inside a DB transaction; side effects go through the transactional outbox with idempotency keys ([ADR 0009](docs/decisions/0009-outbox-over-direct-calls.md)).
+- **Hub-and-spoke reconciliation.** Each source (PSP, bank) reconciles against the ledger independently; there is no direct PSP↔bank matching ([ADR 0004](docs/decisions/0004-m1-gate-thresholds.md), [ADR 0011](docs/decisions/0011-hub-and-spoke-reconciliation.md), [docs/matching.md](docs/matching.md)).
+- **Period lock by posting forward.** A DB trigger rejects postings into a closed period; late adjustments post to the current open period with `adjusts_period_id`, and reopen is an audited admin action ([docs/period-close.md](docs/period-close.md), [ADR 0013](docs/decisions/0013-period-locking-by-posting-forward.md)).
+- **Cassette-based CI, injection-only PR gate.** CI replays committed cassettes offline (no live LLM); the PR `eval-gate` gates the injection split only (54/54, 100%) because no replayable `test` baseline fits the cassette budget ([docs/cassettes.md](docs/cassettes.md), [ADR 0012](docs/decisions/0012-cassette-based-ci.md); Q-110/Q-115).
 - **DB role separation.** `recon_agent_ro` has scoped read views plus proposal `INSERT` only; `recon_executor` is the only role allowed to post adjustment transactions; `recon_app` runs the application; `recon_audit_ro` verifies the chain read-only ([ADR 0005](docs/decisions/0005-roles-and-test-provisioning.md)).
 - **Synthetic demo boundary.** `make demo` seeds synthetic data and replays fixed M2 cassettes with zero live calls; dashboards are synthetic demo evidence and Prometheus scrapes only itself ([ADR 0007](docs/decisions/0007-daily-reconciliation-report.md), [docs/demo.md](docs/demo.md)).
 
@@ -248,14 +248,14 @@ More local docs: [daily report](docs/reports.md) · [case file](docs/case-file.m
 - Inspect the 56/807 matcher misses / ADR 0004 residuals and populate the agent verifier scorecard from durable verification rows (Q-127; Q-65/Q-89).
 - Decide whether repeat e2e evidence is required (Q-124); keep the PR gate injection-only (Q-110) until then.
 - Observe the GitHub-hosted `secret-scan` gitleaks run post-merge (Q-121).
-- Roadmap context: M6-10 (short decision records) and M6-11 (final acceptance sweep) are the remaining items ([docs/ROADMAP.md](docs/ROADMAP.md)); open items live in [docs/open-questions.md](docs/open-questions.md); demo details in [docs/demo.md](docs/demo.md).
+- Roadmap context: M6-11 (final acceptance sweep) is the remaining roadmap item ([docs/ROADMAP.md](docs/ROADMAP.md)); open items live in [docs/open-questions.md](docs/open-questions.md); demo details in [docs/demo.md](docs/demo.md).
 
 ### Docs and license
 
 - [docs/spec.md](docs/spec.md) — product specification · [docs/ROADMAP.md](docs/ROADMAP.md) · [docs/open-questions.md](docs/open-questions.md) · [docs/requirements-coverage.md](docs/requirements-coverage.md)
 - [docs/eval-results.md](docs/eval-results.md) · [docs/eval-report.md](docs/eval-report.md) · [docs/eval-scoring.md](docs/eval-scoring.md) · [docs/cassettes.md](docs/cassettes.md) · [eval/results/m6-08/verdict.md](eval/results/m6-08/verdict.md)
 - [docs/threat-model.md](docs/threat-model.md) · [docs/injection-suite.md](docs/injection-suite.md) · [docs/what-the-agent-must-not-do.md](docs/what-the-agent-must-not-do.md) · [docs/retention.md](docs/retention.md) · [docs/audit-and-trace.md](docs/audit-and-trace.md)
-- [docs/decisions/README.md](docs/decisions/README.md) — ADRs [0001](docs/decisions/0001-stack-pins-and-layout.md)–[0007](docs/decisions/0007-daily-reconciliation-report.md)
+- [docs/decisions/README.md](docs/decisions/README.md) — ADRs [0001](docs/decisions/0001-stack-pins-and-layout.md)–[0013](docs/decisions/0013-period-locking-by-posting-forward.md)
 - [docs/demo.md](docs/demo.md) · [docs/assets/README.md](docs/assets/README.md) · [docs/approval-ui.md](docs/approval-ui.md) · [docs/slack-setup.md](docs/slack-setup.md) · [docs/state-machine.md](docs/state-machine.md) · [docs/cases.md](docs/cases.md)
 - [docs/reports.md](docs/reports.md) · [docs/case-file.md](docs/case-file.md) · [docs/period-close.md](docs/period-close.md) · [docs/weekly-eval-report.md](docs/weekly-eval-report.md) · [docs/matching.md](docs/matching.md) · [docs/tieout.md](docs/tieout.md) · [docs/integrity.md](docs/integrity.md) · [docs/formats.md](docs/formats.md)
 - [docs/telemetry.md](docs/telemetry.md) · [docs/metrics.md](docs/metrics.md) · [docs/dashboards.md](docs/dashboards.md) · [docs/agent-quality.md](docs/agent-quality.md) · [docs/replay.md](docs/replay.md)
