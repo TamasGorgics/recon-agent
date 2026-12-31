@@ -196,7 +196,7 @@ Generated from the task headings. Pick the first unchecked row whose Needs are a
 | ☑ | M6-07 | Requirement coverage checker | M | M4-14 |
 | ☑ | M6-08 | Final evals and failure analysis | M | M6-02, M3-09, M4-14 |
 | ☑ | M6-09 | README and demo GIF | M | M6-08, M6-03, M6-04, M5-12 |
-| ☐ | M6-10 | Decision records | S | M4-14 |
+| ☑ | M6-10 | Decision records | S | M4-14 |
 | ☐ | M6-11 | Final acceptance sweep | M | M6-05, M6-06, M6-07, M6-09 |
 
 ---
