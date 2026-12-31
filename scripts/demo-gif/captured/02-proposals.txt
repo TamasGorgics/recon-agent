@@ -1,0 +1,4 @@
+proposal 5eed0000-0000-4000-8000-0000000000d1  type=duplicate  risk_tier=T1  status=pending_approval
+  rationale: Synthetic UI roundtrip: duplicate charge on a demo account
+proposal 5eed0000-0000-4000-8000-0000000000d2  type=write_off  risk_tier=T2  status=pending_approval
+  rationale: Synthetic UI roundtrip: small fee write-off on a demo account

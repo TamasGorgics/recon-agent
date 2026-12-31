@@ -1,0 +1,8 @@
+== log in through the real UI form
+PASS GET /ui/login: HTTP 200
+PASS POST /ui/login: HTTP 303
+PASS login Location = /ui/queue
+== read the pending queue
+PASS GET /ui/queue: HTTP 200
+PASS queue lists decision form for 5eed0000-0000-4000-8000-0000000000d1
+PASS queue lists decision form for 5eed0000-0000-4000-8000-0000000000d2
